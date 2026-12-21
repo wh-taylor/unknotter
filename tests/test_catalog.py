@@ -17,7 +17,7 @@ def test_catalog_loads_outside_repository_directory(tmp_path):
         [
             sys.executable,
             "-c",
-            "from combolink.catalog import knot; assert knot(3, 1)",
+            "from unknotter.catalog import knot; assert knot(3, 1)",
         ],
         cwd=tmp_path,
         env=env,

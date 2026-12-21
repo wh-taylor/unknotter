@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import TypeAlias
 
-from combolink.diagram import Edge, LinkDiagram, PDNotation
+from unknotter.diagram import Edge, LinkDiagram, PDNotation
 
 _CrossingPosition: TypeAlias = tuple[int, int]
 

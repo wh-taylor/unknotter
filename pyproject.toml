@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "combolink"
+name = "unknotter"
 version = "0.1.0"
 description = "Manipulate and analyze knot and link diagrams."
 readme = "README.md"
@@ -14,10 +14,10 @@ license = { file = "LICENSE" }
 dev = ["pytest"]
 
 [project.urls]
-Repository = "https://github.com/wh-taylor/combolink"
+Repository = "https://github.com/wh-taylor/unknotter"
 
 [tool.setuptools.packages.find]
-include = ["combolink*"]
+include = ["unknotter*"]
 
 [tool.setuptools.package-data]
-combolink = ["knotinfo.csv"]
+unknotter = ["knotinfo.csv"]

@@ -12,7 +12,7 @@ wheels = [
 ]
 
 [[package]]
-name = "combolink"
+name = "unknotter"
 version = "0.1.0"
 source = { editable = "." }
 

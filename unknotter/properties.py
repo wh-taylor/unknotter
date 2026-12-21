@@ -1,7 +1,7 @@
 from itertools import product
-from combolink.diagram import LinkDiagram, Edge
-from combolink.catalog import UNKNOT
-from combolink.polynomial import Polynomial
+from unknotter.diagram import LinkDiagram, Edge
+from unknotter.catalog import UNKNOT
+from unknotter.polynomial import Polynomial
 
 def _require_valid_diagram(self: LinkDiagram) -> None:
     """Raise an error unless ``self`` is a structurally valid diagram.

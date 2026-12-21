@@ -8,7 +8,7 @@ tests from a source checkout.
 - Python 3.12 or newer
 - [uv](https://docs.astral.sh/uv/) for the checked-in development environment
 
-ComboLink has no external runtime dependencies. The `dev` optional dependency
+Unknotter has no external runtime dependencies. The `dev` optional dependency
 group includes pytest.
 
 ## Install for development
@@ -45,7 +45,7 @@ uv run --locked --extra dev python -m pytest -q tests/test_graph.py -k encodes
 - Check that Markdown links point to files that exist.
 - Run code examples against the current package when practical.
 - Keep user-facing descriptions consistent with the exported API in
-  [`combolink/__init__.py`](../combolink/__init__.py).
+  [`unknotter/__init__.py`](../unknotter/__init__.py).
 
 ## Related pages
 

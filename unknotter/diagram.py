@@ -64,29 +64,29 @@ class LinkDiagram:
     # Bring identifiers in from other namespaces without breaking circular dependencies
 
     def _reflect(self) -> LinkDiagram:
-        from combolink.transformations import reflect
+        from unknotter.transformations import reflect
         return cast(Callable[[LinkDiagram], LinkDiagram], reflect)(self)
 
     def _reverse(self) -> LinkDiagram:
-            from combolink.transformations import reverse
+            from unknotter.transformations import reverse
             return cast(Callable[[LinkDiagram], LinkDiagram], reverse)(self)
 
     def _disjoint_union(self, other: LinkDiagram) -> LinkDiagram:
-        from combolink.transformations import disjoint_union
+        from unknotter.transformations import disjoint_union
         return cast(Callable[[LinkDiagram, LinkDiagram], LinkDiagram], disjoint_union)(self, other)
 
     def _connected_sum(self, other: LinkDiagram) -> LinkDiagram:
-        from combolink.transformations import connected_sum
+        from unknotter.transformations import connected_sum
         return cast(Callable[[LinkDiagram, LinkDiagram], LinkDiagram], connected_sum)(self, other)
 
     @property
     def _UNKNOT(self) -> LinkDiagram:
-        from combolink.catalog import UNKNOT
+        from unknotter.catalog import UNKNOT
         return cast(LinkDiagram, UNKNOT)
 
     @property
     def _EMPTY_LINK(self) -> LinkDiagram:
-        from combolink.catalog import EMPTY_LINK
+        from unknotter.catalog import EMPTY_LINK
         return cast(LinkDiagram, EMPTY_LINK)
 
     # Dunder methods

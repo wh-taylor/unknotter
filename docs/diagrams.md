@@ -1,6 +1,6 @@
 # Diagrams and Construction
 
-The central object in ComboLink is `LinkDiagram`. It stores an oriented
+The central object in Unknotter is `LinkDiagram`. It stores an oriented
 diagram as a list of planar-diagram (PD) crossing tuples. Use this page when
 you need to understand the edge-label conventions, build diagrams, or decide
 whether an input is structurally valid.
@@ -24,9 +24,9 @@ one diagram edge. The repeated label need not occur at different crossings;
 one-crossing unknot encodings are supported by this representation.
 
 ```python
-import combolink as cl
+import unknotter as ut
 
-hopf = cl.LinkDiagram([
+hopf = ut.LinkDiagram([
     (1, 4, 2, 3),
     (3, 2, 4, 1),
 ])
@@ -74,12 +74,12 @@ catalog. `index` is one-based. For entries above ten crossings, select the
 alternating (`"a"`) or non-alternating (`"n"`) catalog:
 
 ```python
-trefoil = cl.knot(3, 1)
-figure_eight = cl.knot(4, 1)
-alternating_eleven_crossing = cl.knot(11, 1, "a")
+trefoil = ut.knot(3, 1)
+figure_eight = ut.knot(4, 1)
+alternating_eleven_crossing = ut.knot(11, 1, "a")
 
 # A list of (catalog name, LinkDiagram) pairs.
-first_entries = cl.first_n_knots(5)
+first_entries = ut.first_n_knots(5)
 ```
 
 The catalog currently contains entries through 13 crossings. A request for a
@@ -93,8 +93,8 @@ integer winding counts. Its number of components is `gcd(p, q)`.
 `torus_knot(p, q)` uses the same construction but requires coprime parameters:
 
 ```python
-trefoil = cl.torus_knot(2, 3)
-hopf = cl.torus_link(2, 2)
+trefoil = ut.torus_knot(2, 3)
+hopf = ut.torus_link(2, 2)
 
 assert trefoil.n_components == 1
 assert hopf.n_components == 2
@@ -110,7 +110,7 @@ Build a `LinkDiagram` directly when a PD code comes from another program or
 from your own construction:
 
 ```python
-custom = cl.LinkDiagram([
+custom = ut.LinkDiagram([
     (1, 4, 2, 3),
     (3, 2, 4, 1),
 ])
@@ -122,7 +122,7 @@ if custom.is_valid():
 
 `pd_code` is a public mutable list. If you edit it directly, call
 `is_valid()` again before using operations that assume a valid diagram.
-ComboLink operations generally return new diagram objects rather than
+Unknotter operations generally return new diagram objects rather than
 modifying the input; see [Diagram operations](operations.md).
 
 `get_edges(diagram)` returns the labels `1` through `2n` for a structurally
@@ -130,7 +130,7 @@ valid diagram. `get_plaintext_code(diagram)` serializes the crossing list in
 the library's semicolon-delimited format, for example:
 
 ```python
-text = cl.get_plaintext_code(custom)
+text = ut.get_plaintext_code(custom)
 print(text)  # [[1;4;2;3];[3;2;4;1]]
 ```
 

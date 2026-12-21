@@ -1,9 +1,9 @@
 import pytest
 
-from combolink.catalog import *
-from combolink.diagram import *
-from combolink.graph import *
-from combolink.polynomial import *
-from combolink.reidemeister import *
-from combolink.properties import *
-from combolink.transformations import *
+from unknotter.catalog import *
+from unknotter.diagram import *
+from unknotter.graph import *
+from unknotter.polynomial import *
+from unknotter.reidemeister import *
+from unknotter.properties import *
+from unknotter.transformations import *

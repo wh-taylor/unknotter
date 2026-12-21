@@ -1,6 +1,6 @@
-# ComboLink
+# Unknotter
 
-**ComboLink** is a lightweight Python library for representing, manipulating, and analyzing oriented knot and link diagrams. It combines a planar-diagram (PD) representation with a framework-neutral **6-tuple combinatorial graph compiler** (`to_graph`).
+**Unknotter** is a lightweight Python library for representing, manipulating, and analyzing oriented knot and link diagrams. It combines a planar-diagram (PD) representation with a framework-neutral **6-tuple combinatorial graph compiler** (`to_graph`).
 
 * **No external runtime dependencies**; Python 3.12 or newer.
 * **Combinatorial graph representation** $(V, E, \psi, w, S, \pi)$ with component-wise spherical planarity checks in `to_graph`.
@@ -32,7 +32,7 @@ uv sync --locked --extra dev --inexact
 Or install directly from GitHub:
 
 ```bash
-python -m pip install git+https://github.com/wh-taylor/combolink.git
+python -m pip install git+https://github.com/wh-taylor/unknotter.git
 ```
 
 ---
@@ -45,35 +45,35 @@ The bundled catalog currently includes entries through 13 crossings. For
 entries above 10 crossings, provide the alternating status (`"a"` or `"n"`).
 
 ```python
-import combolink as cl
+import unknotter as ut
 
 # Look up prime knots by crossing number and catalog index
-trefoil = cl.knot(3, 1)
-figure_eight = cl.knot(4, 1)
+trefoil = ut.knot(3, 1)
+figure_eight = ut.knot(4, 1)
 
 # Select the alternating catalog for this 11-crossing knot
-alternating_11_crossing_knot = cl.knot(11, 1, "a")
+alternating_11_crossing_knot = ut.knot(11, 1, "a")
 
 print("PD code:", trefoil.pd_code)
 print("Components:", trefoil.n_components)
-print("Writhe:", cl.get_writhe(trefoil))
-print("Kauffman bracket:", cl.kauffman_bracket(trefoil).var("A"))
-print("Jones polynomial:", cl.jones(trefoil).var("t"))
+print("Writhe:", ut.get_writhe(trefoil))
+print("Kauffman bracket:", ut.kauffman_bracket(trefoil).var("A"))
+print("Jones polynomial:", ut.jones(trefoil).var("t"))
 ```
 
 ### Torus Links & Custom PD Codes
 
-ComboLink treats links as **oriented by default**. Each crossing in a PD code is a 4-tuple `(under_in, over_first, under_out, over_second)` ordered counter-clockwise starting from the incoming under-strand:
+Unknotter treats links as **oriented by default**. Each crossing in a PD code is a 4-tuple `(under_in, over_first, under_out, over_second)` ordered counter-clockwise starting from the incoming under-strand:
 
 ```python
-import combolink as cl
+import unknotter as ut
 
 # Positive torus links T(p, q) have gcd(p, q) components
-torus_trefoil = cl.torus_knot(2, 3)   # enforces 1-component knot
-hopf_link = cl.torus_link(2, 2)       # 2-component link
+torus_trefoil = ut.torus_knot(2, 3)   # enforces 1-component knot
+hopf_link = ut.torus_link(2, 2)       # 2-component link
 
 # Construct directly from PD notation
-custom_hopf = cl.LinkDiagram([
+custom_hopf = ut.LinkDiagram([
     (1, 4, 2, 3),
     (3, 2, 4, 1),
 ])
@@ -95,27 +95,27 @@ diagram-combination operations have distinct effects. Candidate-discovery
 functions return lists of applicable moves:
 
 ```python
-import combolink as cl
+import unknotter as ut
 
-trefoil = cl.knot(3, 1)
-figure_eight = cl.knot(4, 1)
+trefoil = ut.knot(3, 1)
+figure_eight = ut.knot(4, 1)
 
 # Symmetry operations
-mirror = cl.reflect(trefoil)
-reversed_orient = cl.reverse(trefoil)
+mirror = ut.reflect(trefoil)
+reversed_orient = ut.reverse(trefoil)
 
 # Reidemeister II poke insertion & invariant verification
-poked = cl.poke(trefoil, under_edge=1, over_edge=4)
-assert cl.kauffman_bracket(poked) == cl.kauffman_bracket(trefoil)
+poked = ut.poke(trefoil, under_edge=1, over_edge=4)
+assert ut.kauffman_bracket(poked) == ut.kauffman_bracket(trefoil)
 
 # Enumerate candidate moves
-untwist_candidates = cl.get_untwistables(poked)
-poke_candidates = cl.get_pokables(trefoil)
+untwist_candidates = ut.get_untwistables(poked)
+poke_candidates = ut.get_pokables(trefoil)
 
 # Combining diagrams
-union = cl.disjoint_union(trefoil, figure_eight)
-joined = cl.join(trefoil, union, self_edge=1, other_edge=1)
-connected = cl.connected_sum(trefoil, figure_eight)
+union = ut.disjoint_union(trefoil, figure_eight)
+joined = ut.join(trefoil, union, self_edge=1, other_edge=1)
+connected = ut.connected_sum(trefoil, figure_eight)
 ```
 
 ### Gauss Code & DT Notation
@@ -132,15 +132,15 @@ paired even encounter position for each odd encounter, negating the entry when
 the even encounter is an overcrossing:
 
 ```python
-gauss = cl.gauss_code(trefoil)
-dt = cl.dt_notation(trefoil)  # [4, 6, 2]
+gauss = ut.gauss_code(trefoil)
+dt = ut.dt_notation(trefoil)  # [4, 6, 2]
 ```
 
 ---
 
 ## Declarative 6-Tuple Graph Model (`to_graph`)
 
-PD codes compactly encode crossings and edge labels. `cl.to_graph()` makes their incidence, strand succession, crossing writhe, and principal under-edge explicit in a framework-neutral **combinatorial link diagram** $D = (V, E, \psi, w, S, \pi)$ with derived face-boundary cycles $F_D$. It retains source crossing indices and edge labels; it does not canonicalize diagrams up to relabeling.
+PD codes compactly encode crossings and edge labels. `ut.to_graph()` makes their incidence, strand succession, crossing writhe, and principal under-edge explicit in a framework-neutral **combinatorial link diagram** $D = (V, E, \psi, w, S, \pi)$ with derived face-boundary cycles $F_D$. It retains source crossing indices and edge labels; it does not canonicalize diagrams up to relabeling.
 
 | Symbol | Field on `CombinatorialLinkDiagram` | Mathematical Meaning |
 | :--- | :--- | :--- |
@@ -155,10 +155,10 @@ PD codes compactly encode crossings and edge labels. `cl.to_graph()` makes their
 ### Example: Compiling & Round-Tripping
 
 ```python
-import combolink as cl
+import unknotter as ut
 
-hopf = cl.torus_link(2, 2)
-graph = cl.to_graph(hopf)
+hopf = ut.torus_link(2, 2)
+graph = ut.to_graph(hopf)
 
 print("Crossings |V|:", graph.n_crossings)
 print("Edges |E|:", graph.n_edges)
@@ -176,7 +176,7 @@ assert graph.to_pd_code() == hopf.pd_code
 
 ### Using `to_graph` with Graph Neural Networks
 
-`combolink` intentionally avoids ML dependencies (`torch`, `torch_geometric`, `dgl`). A downstream adapter can lift `CombinatorialLinkDiagram` into a model-specific graph representation without changing the framework-neutral core. `face_cycles` are boundary walks, not a precomputed list of Reidemeister-move regions.
+`unknotter` intentionally avoids ML dependencies (`torch`, `torch_geometric`, `dgl`). A downstream adapter can lift `CombinatorialLinkDiagram` into a model-specific graph representation without changing the framework-neutral core. `face_cycles` are boundary walks, not a precomputed list of Reidemeister-move regions.
 
 ---
 
@@ -207,13 +207,13 @@ uv run --locked --extra dev python -m pytest -q
 
 ## Citation & License
 
-Released under the **MIT License**. If you use `combolink` in academic work, please cite the repository:
+Released under the **MIT License**. If you use `unknotter` in academic work, please cite the repository:
 
 ```bibtex
-@software{taylor_combolink_2026,
+@software{taylor_unknotter_2026,
   author       = {Taylor, W. Hayden and Kutluay, Deniz},
-  title        = {ComboLink: Combinatorial Link Diagrams and Graph Compilation in Python},
+  title        = {Unknotter: Combinatorial Link Diagrams and Graph Compilation in Python},
   year         = {2026},
-  url          = {https://github.com/wh-taylor/combolink}
+  url          = {https://github.com/wh-taylor/unknotter}
 }
 ```

@@ -1,6 +1,6 @@
 # Working with Polynomials
 
-ComboLink represents the Kauffman bracket and Jones polynomial with its
+Unknotter represents the Kauffman bracket and Jones polynomial with its
 framework-independent `Polynomial` class. It is a sparse Laurent polynomial
 with integer coefficients: only nonzero terms are stored, and exponents may
 be negative.
@@ -9,17 +9,17 @@ This page covers both the polynomial values returned by link functions and
 the public `Polynomial` API for constructing and manipulating polynomial
 objects directly.
 
-## Read a polynomial returned by ComboLink
+## Read a polynomial returned by Unknotter
 
 The bracket is expressed in `A`; the Jones polynomial is expressed in `t`.
 Both functions return `Polynomial` objects rather than formatted strings:
 
 ```python
-import combolink as cl
+import unknotter as ut
 
-trefoil = cl.knot(3, 1)
-bracket = cl.kauffman_bracket(trefoil)
-jones = cl.jones(trefoil)
+trefoil = ut.knot(3, 1)
+bracket = ut.kauffman_bracket(trefoil)
+jones = ut.jones(trefoil)
 
 print(bracket.var("A"))
 print(jones.var("t"))
@@ -31,7 +31,7 @@ as `A^-7`. For the trefoil, the bracket can be checked directly against a
 constructed polynomial:
 
 ```python
-expected = cl.Polynomial({5: -1, -3: -1, -7: 1})
+expected = ut.Polynomial({5: -1, -3: -1, -7: 1})
 assert bracket == expected
 assert bracket.coefficients[(-7,)] == 1
 ```
@@ -45,14 +45,14 @@ Pass a mapping from exponents to integer coefficients. Scalar exponent keys
 create a one-variable polynomial:
 
 ```python
-p = cl.Polynomial({-2: 3, 0: 1, 4: -1})
+p = ut.Polynomial({-2: 3, 0: 1, 4: -1})
 assert p.var("A") == "3A^-2 + 1 - A^4"
 ```
 
 For multiple variables, use tuples with one exponent per variable:
 
 ```python
-q = cl.Polynomial({
+q = ut.Polynomial({
     (1, 0): 2,
     (0, 1): -1,
     (-1, 2): 3,
@@ -69,17 +69,17 @@ term. For an empty mapping, it defaults to zero unless `fallback_n_vars` is
 provided:
 
 ```python
-zero_univariate = cl.Polynomial({}, fallback_n_vars=1)
+zero_univariate = ut.Polynomial({}, fallback_n_vars=1)
 assert zero_univariate.var("A") == ""
 ```
 
 For common zero and constant-one values, use the named constructors:
 
 ```python
-zero = cl.Polynomial.zero()       # one-variable zero
-one = cl.Polynomial.one()         # one-variable constant 1
-two_variable_zero = cl.Polynomial.zero(n_vars=2)
-two_variable_one = cl.Polynomial.one(n_vars=2)
+zero = ut.Polynomial.zero()       # one-variable zero
+one = ut.Polynomial.one()         # one-variable constant 1
+two_variable_zero = ut.Polynomial.zero(n_vars=2)
+two_variable_one = ut.Polynomial.one(n_vars=2)
 
 assert zero.var("A") == ""
 assert one.var("A") == "1"
@@ -93,7 +93,7 @@ such as `(3,)` represents the coefficient of the third power. In two
 variables, `(2, -1)` is the coefficient of `x^2 y^-1`:
 
 ```python
-p = cl.Polynomial({(2, -1): 4, (0, 0): -2})
+p = ut.Polynomial({(2, -1): 4, (0, 0): -2})
 assert p.coefficients[(2, -1)] == 4
 assert p.var("x", "y") == "- 2 + 4x^2y^-1"
 ```
@@ -112,7 +112,7 @@ For one-variable polynomials, `repr()` uses `_` as the variable name. Use
 Call the polynomial with one numeric value for each variable:
 
 ```python
-p = cl.Polynomial({-1: 1, 1: 1})  # A^-1 + A
+p = ut.Polynomial({-1: 1, 1: 1})  # A^-1 + A
 value = p(2)
 assert value == 2.5
 ```
@@ -121,7 +121,7 @@ For a multivariate polynomial, values follow the same order as the exponents
 in the keys:
 
 ```python
-q = cl.Polynomial({(1, 1): 1, (0, 0): 2})  # xy + 2
+q = ut.Polynomial({(1, 1): 1, (0, 0): 2})  # xy + 2
 assert q(3, 4) == 14
 ```
 
@@ -136,8 +136,8 @@ multiplies them by adding exponents and multiplying coefficients. Both
 operations require the same number of variables:
 
 ```python
-x_plus_one = cl.Polynomial({1: 1, 0: 1})
-x_minus_one = cl.Polynomial({1: 1, 0: -1})
+x_plus_one = ut.Polynomial({1: 1, 0: 1})
+x_minus_one = ut.Polynomial({1: 1, 0: -1})
 
 difference_of_squares = x_plus_one * x_minus_one
 assert difference_of_squares.var("x") == "- 1 + x^2"
@@ -160,7 +160,7 @@ The class implements polynomial-plus-polynomial addition,
 polynomial-times-polynomial multiplication, and non-negative integer powers.
 It does not overload scalar arithmetic or provide symbolic division. To add a
 constant, represent it as a polynomial, for example
-`cl.Polynomial({(0,): 2})` for the one-variable constant 2.
+`ut.Polynomial({(0,): 2})` for the one-variable constant 2.
 
 ## Compare polynomial values
 
@@ -168,8 +168,8 @@ Polynomials compare equal when both their stored coefficients and variable
 counts match:
 
 ```python
-assert cl.Polynomial({1: 1, 0: 1}) == cl.Polynomial({0: 1, 1: 1})
-assert cl.Polynomial.zero() != cl.Polynomial.zero(n_vars=2)
+assert ut.Polynomial({1: 1, 0: 1}) == ut.Polynomial({0: 1, 1: 1})
+assert ut.Polynomial.zero() != ut.Polynomial.zero(n_vars=2)
 ```
 
 This compares algebraic expressions, not diagrams. An invariant polynomial

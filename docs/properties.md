@@ -1,7 +1,7 @@
 # Properties and Notation
 
 This page covers diagram properties and encodings exposed by
-`combolink.properties`. For the full `Polynomial` API, see
+`unknotter.properties`. For the full `Polynomial` API, see
 [Working with polynomials](polynomials.md).
 
 ## Writhe
@@ -10,10 +10,10 @@ This page covers diagram properties and encodings exposed by
 diagram:
 
 ```python
-import combolink as cl
+import unknotter as ut
 
-trefoil = cl.knot(3, 1)
-writhe = cl.get_writhe(trefoil)
+trefoil = ut.knot(3, 1)
+writhe = ut.get_writhe(trefoil)
 ```
 
 Writhe depends on crossing signs and is a diagram property, not an invariant
@@ -27,10 +27,10 @@ but changes under Type I moves. `jones(diagram)` applies writhe normalization
 to return the Jones polynomial in the library's `t` variable:
 
 ```python
-trefoil = cl.knot(3, 1)
+trefoil = ut.knot(3, 1)
 
-bracket = cl.kauffman_bracket(trefoil)
-jones = cl.jones(trefoil)
+bracket = ut.kauffman_bracket(trefoil)
+jones = ut.jones(trefoil)
 
 print(bracket.var("A"))
 print(jones.var("t"))
@@ -53,8 +53,8 @@ component:
   deterministic PD occurrence for each component.
 
 ```python
-trefoil = cl.knot(3, 1)
-gauss = cl.gauss_code(trefoil)
+trefoil = ut.knot(3, 1)
+gauss = ut.gauss_code(trefoil)
 
 assert gauss == [[2, -1, 3, -2, 1, -3]]
 ```
@@ -71,7 +71,7 @@ one paired even position for each odd position. An entry is negative when the
 even encounter is an overcrossing:
 
 ```python
-dt = cl.dt_notation(cl.knot(3, 1))
+dt = ut.dt_notation(ut.knot(3, 1))
 assert dt == [4, 6, 2]
 ```
 
@@ -85,12 +85,12 @@ notation. Use `gauss_code()` for links with multiple components.
 semicolon delimiters:
 
 ```python
-text = cl.get_plaintext_code(cl.knot(3, 1))
+text = ut.get_plaintext_code(ut.knot(3, 1))
 print(text)
 ```
 
 This is a compact representation for display or storage. It is not a
-canonical form, and ComboLink does not currently expose a parser for this
+canonical form, and Unknotter does not currently expose a parser for this
 string format.
 
 ## Related pages

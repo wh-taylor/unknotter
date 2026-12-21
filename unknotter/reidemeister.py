@@ -4,9 +4,9 @@ from enum import Enum
 import math
 import random
 import time
-from combolink.diagram import LinkDiagram, Edge, Crossing, PDNotation, ReidemeisterError
-from combolink.properties import get_edges
-from combolink.catalog import UNKNOT
+from unknotter.diagram import LinkDiagram, Edge, Crossing, PDNotation, ReidemeisterError
+from unknotter.properties import get_edges
+from unknotter.catalog import UNKNOT
 
 
 class MoveKind(str, Enum):

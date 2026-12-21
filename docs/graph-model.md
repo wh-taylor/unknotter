@@ -8,10 +8,10 @@ Source crossing order and PD edge labels are retained.
 ## Compile a diagram
 
 ```python
-import combolink as cl
+import unknotter as ut
 
-hopf = cl.torus_link(2, 2)
-graph = cl.to_graph(hopf)
+hopf = ut.torus_link(2, 2)
+graph = ut.to_graph(hopf)
 
 print("crossings:", graph.n_crossings)
 print("edges:", graph.n_edges)
@@ -55,8 +55,8 @@ The graph model reconstructs the original PD code, including its labels and
 crossing row order:
 
 ```python
-diagram = cl.knot(3, 1)
-graph = cl.to_graph(diagram)
+diagram = ut.knot(3, 1)
+graph = ut.to_graph(diagram)
 
 assert graph.to_pd_code() == diagram.pd_code
 ```
@@ -88,7 +88,7 @@ the complete projection on the sphere.
 
 ## Using the model with graph-learning libraries
 
-ComboLink deliberately has no PyTorch, PyTorch Geometric, or DGL dependency.
+Unknotter deliberately has no PyTorch, PyTorch Geometric, or DGL dependency.
 An application can adapt the records into its chosen tensor or graph format.
 For example, this framework-neutral extraction keeps crossing indices and
 edge labels explicit:

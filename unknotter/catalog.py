@@ -2,7 +2,7 @@ from itertools import islice
 from math import gcd
 from pathlib import Path
 
-from combolink.diagram import LinkDiagram, Edge, PDNotation
+from unknotter.diagram import LinkDiagram, Edge, PDNotation
 
 # Load the catalog of predefined prime knot diagrams.
 _knot_catalog: dict[str, str] = {}

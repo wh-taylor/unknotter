@@ -1,11 +1,11 @@
-# ComboLink Documentation
+# Unknotter Documentation
 
-ComboLink is a Python library for constructing, analyzing, and transforming
+Unknotter is a Python library for constructing, analyzing, and transforming
 oriented knot and link diagrams. This documentation is organized as a set of
 focused pages so you can start with a short example and then explore the
 details you need.
 
-ComboLink requires Python 3.12 or newer and has no external runtime
+Unknotter requires Python 3.12 or newer and has no external runtime
 dependencies. It is pre-1.0, so its public API may change.
 
 ## Start here
@@ -13,20 +13,20 @@ dependencies. It is pre-1.0, so its public API may change.
 Install the latest version from GitHub:
 
 ```bash
-python -m pip install git+https://github.com/wh-taylor/combolink.git
+python -m pip install git+https://github.com/wh-taylor/unknotter.git
 ```
 
 Then create a diagram and inspect a few properties:
 
 ```python
-import combolink as cl
+import unknotter as ut
 
-trefoil = cl.knot(3, 1)
+trefoil = ut.knot(3, 1)
 
 print(trefoil.pd_code)
 print("components:", trefoil.n_components)
-print("writhe:", cl.get_writhe(trefoil))
-print("Jones polynomial:", cl.jones(trefoil).var("t"))
+print("writhe:", ut.get_writhe(trefoil))
+print("Jones polynomial:", ut.jones(trefoil).var("t"))
 ```
 
 ## Documentation pages
@@ -43,6 +43,6 @@ print("Jones polynomial:", cl.jones(trefoil).var("t"))
 ## Project links
 
 - [Project overview and quick start](../README.md)
-- [Public package exports](../combolink/__init__.py)
+- [Public package exports](../unknotter/__init__.py)
 - [MIT License](../LICENSE)
 

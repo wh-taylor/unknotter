@@ -1,6 +1,6 @@
 # Diagram Operations
 
-ComboLink provides transformations, local Reidemeister moves, move discovery,
+Unknotter provides transformations, local Reidemeister moves, move discovery,
 and operations for combining diagrams. Functions take diagrams as explicit
 arguments and return results as new `LinkDiagram` objects. Edge labels refer
 to the input diagram at the time the operation is called.
@@ -16,11 +16,11 @@ other hand, `reflect(diagram)` produces a mirror-image diagram, which is only
 equivalent to `diagram` if it is achiral, such as `4_1`.
 
 ```python
-import combolink as cl
+import unknotter as ut
 
-trefoil = cl.knot(3, 1)
-reverse = cl.reverse(trefoil)
-mirror = cl.reflect(trefoil)
+trefoil = ut.knot(3, 1)
+reverse = ut.reverse(trefoil)
+mirror = ut.reflect(trefoil)
 ```
 
 ## Apply a specific Reidemeister move
@@ -41,8 +41,8 @@ For example, `poke` places the first selected edge under the second and adds
 two crossings:
 
 ```python
-trefoil = cl.knot(3, 1)
-poked = cl.poke(trefoil, under_edge=1, over_edge=4)
+trefoil = ut.knot(3, 1)
+poked = ut.poke(trefoil, under_edge=1, over_edge=4)
 
 assert poked.is_valid()
 assert len(poked.pd_code) == len(trefoil.pd_code) + 2
@@ -75,11 +75,11 @@ candidate list may be empty. Recompute it after changing a diagram, because
 operations can add, remove, or relabel edges.
 
 ```python
-trefoil = cl.knot(3, 1)
-poked = cl.poke(trefoil, under_edge=1, over_edge=4)
+trefoil = ut.knot(3, 1)
+poked = ut.poke(trefoil, under_edge=1, over_edge=4)
 
-remove_candidates = cl.get_unpokables(poked)
-recovered = cl.unpoke(poked, *remove_candidates[0])
+remove_candidates = ut.get_unpokables(poked)
+recovered = ut.unpoke(poked, *remove_candidates[0])
 
 assert recovered == trefoil
 ```
@@ -95,12 +95,12 @@ For generic enumeration, use the `Move` dataclass and `MoveKind` enum.
 one move object, and `transitions()` yields `(Move, resulting_diagram)` pairs:
 
 ```python
-moves = cl.get_moves(trefoil)
+moves = ut.get_moves(trefoil)
 
 if moves:
-    first_result = cl.apply_move(trefoil, moves[0])
+    first_result = ut.apply_move(trefoil, moves[0])
 
-for move, next_diagram in cl.transitions(trefoil):
+for move, next_diagram in ut.transitions(trefoil):
     assert next_diagram.is_valid()
 ```
 
@@ -108,8 +108,8 @@ A `Move` stores its kind and ordered edge arguments. Poke, unpoke, and slide
 require two, two, and three distinct edge labels respectively. For example:
 
 ```python
-move = cl.Move(cl.MoveKind.POKE, (1, 4))
-changed = cl.apply_move(trefoil, move)
+move = ut.Move(ut.MoveKind.POKE, (1, 4))
+changed = ut.apply_move(trefoil, move)
 ```
 
 The `MoveKind` values are
@@ -129,12 +129,12 @@ single-component diagrams (knots); it rejects link diagrams with more than
 one component:
 
 ```python
-trefoil = cl.knot(3, 1)
-figure_eight = cl.knot(4, 1)
+trefoil = ut.knot(3, 1)
+figure_eight = ut.knot(4, 1)
 
-union = cl.disjoint_union(trefoil, figure_eight)
-joined = cl.join(trefoil, figure_eight, self_edge=1, other_edge=1)
-sum_diagram = cl.connected_sum(trefoil, figure_eight)
+union = ut.disjoint_union(trefoil, figure_eight)
+joined = ut.join(trefoil, figure_eight, self_edge=1, other_edge=1)
+sum_diagram = ut.connected_sum(trefoil, figure_eight)
 
 assert union.n_components == 2
 assert joined.n_components == 1
