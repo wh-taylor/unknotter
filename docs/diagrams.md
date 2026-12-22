@@ -15,8 +15,8 @@ Each crossing is represented by four edge labels:
 
 The labels are listed counter-clockwise starting at the incoming under-strand.
 The opposite-position pairs are `(0, 2)` for the under-strand and `(1, 3)` for
-the over-strand. Orientation follows the tuple: the first edge continues to
-the third, and the second continues to the fourth.
+the over-strand. The first edge continues to the third. The over-strand can
+run in either direction, according to its oriented edge cycle.
 
 For `n` crossings, valid edge labels are the integers `1` through `2n`. Each
 label occurs exactly twice in the crossing list, representing the two ends of
@@ -42,7 +42,7 @@ construct a candidate PD code and then check it explicitly.
 
 `is_valid()` verifies the structural rules that `LinkDiagram` uses:
 
-- The PD code is nonempty.
+- An empty PD code represents the empty link; nonempty components have crossings.
 - Every crossing has four integer edge labels in the expected range.
 - Every edge label occurs exactly twice.
 - Opposite crossing positions form contiguous oriented edge cycles.
@@ -50,6 +50,12 @@ construct a candidate PD code and then check it explicitly.
 It does **not** validate that the crossing rotations form a spherical planar
 projection. Use [`to_graph()`](graph-model.md) when you need that additional
 check.
+
+A two-edge component that passes only over crossings can have an ambiguous
+orientation: its cyclic labels are the same in either direction. `is_valid()`
+does not reject that ambiguity. Orientation-dependent operations such as
+`to_graph()`, `get_writhe()`, and `jones()` raise `ValueError` rather than
+choosing a direction.
 
 `components` returns a tuple of components, each represented by its edge
 labels. `n_components` is the number of those groups. Accessing either

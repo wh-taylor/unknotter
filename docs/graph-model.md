@@ -22,7 +22,8 @@ print("face-boundary cycles:", graph.face_cycles)
 
 `to_graph()` raises `TypeError` if its argument is not a `LinkDiagram` and
 `ValueError` if the diagram is structurally invalid or cannot be compiled as a
-spherical planar oriented diagram.
+spherical planar oriented diagram, including when a component's orientation
+cannot be determined from its PD labels.
 
 ## Meaning of the fields
 

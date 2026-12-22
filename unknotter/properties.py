@@ -1,6 +1,7 @@
 from itertools import product
 from unknotter.diagram import LinkDiagram, Edge
 from unknotter.catalog import UNKNOT
+from unknotter.graph import _crossing_records, _strand_successors
 from unknotter.polynomial import Polynomial
 
 def _require_valid_diagram(self: LinkDiagram) -> None:
@@ -242,19 +243,13 @@ def get_writhe(self: LinkDiagram) -> int:
     Raises
     ------
     ValueError
-        If ``self`` is not a valid diagram.
+        If ``self`` is not structurally valid or its component orientations
+        cannot be determined from the PD code.
     """
     _require_valid_diagram(self)
-    if self == UNKNOT: return 1
-    if self == ~UNKNOT: return -1
-
-    writhe = 0
-    for _, b, _, d in self.crossings:
-        if self._next(b) == d:
-            writhe -= 1
-        else:
-            writhe += 1
-    return writhe
+    _, successors = _strand_successors(self)
+    crossings, _ = _crossing_records(list(self.crossings), tuple(successors), successors)
+    return sum(crossing.writhe for crossing in crossings)
 
 def jones(self: LinkDiagram) -> Polynomial:
     """Compute the Jones polynomial of a diagram.
@@ -272,7 +267,8 @@ def jones(self: LinkDiagram) -> Polynomial:
     Raises
     ------
     ValueError
-        If ``self`` is not a valid diagram.
+        If ``self`` is not structurally valid or its component orientations
+        cannot be determined from the PD code.
     """
     writhe = get_writhe(self)
     bracket = kauffman_bracket(self)

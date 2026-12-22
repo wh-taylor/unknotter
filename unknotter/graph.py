@@ -224,29 +224,71 @@ def _crossing_records(
     successors: dict[Edge, Edge],
 ) -> tuple[tuple[GraphCrossing, ...], dict[Edge, dict[str, int]]]:
     """Compile crossing writhe, principal edges, and directed endpoints."""
+    # A two-edge component has the same successor in both directions. Resolve
+    # its over-strand direction using the roles of both ends of each edge.
+    fixed = len(pd_code)
+    constraints: list[list[tuple[int, int]]] = [[] for _ in range(fixed + 1)]
+
+    def constrain(first: int, second: int, parity: int) -> None:
+        constraints[first].append((second, parity))
+        constraints[second].append((first, parity))
+
+    for vertex, (under_in, over_first, under_out, over_second) in enumerate(pd_code):
+        if successors[under_in] != under_out:
+            raise ValueError(
+                "PD crossing positions do not match the diagram's oriented "
+                "under-strand successor."
+            )
+        forward = successors[over_first] == over_second
+        backward = successors[over_second] == over_first
+        if not forward and not backward:
+            raise ValueError(
+                "PD crossing positions do not match the diagram's oriented "
+                "over-strand successor."
+            )
+        if forward != backward:
+            constrain(vertex, fixed, 0 if forward else 1)
+
+    for first, second in _edge_occurrences(pd_code).values():
+        first_vertex, first_position = first
+        second_vertex, second_position = second
+        first_variable = first_vertex if first_position % 2 else fixed
+        second_variable = second_vertex if second_position % 2 else fixed
+        first_head = first_position < 2
+        second_head = second_position < 2
+        constrain(first_variable, second_variable, 1 ^ first_head ^ second_head)
+
+    orientations: list[int | None] = [None] * (fixed + 1)
+    orientations[fixed] = 0
+    stack = [fixed]
+    while stack:
+        current = stack.pop()
+        current_orientation = orientations[current]
+        assert current_orientation is not None
+        for neighbor, parity in constraints[current]:
+            expected = current_orientation ^ parity
+            if orientations[neighbor] is None:
+                orientations[neighbor] = expected
+                stack.append(neighbor)
+            elif orientations[neighbor] != expected:
+                raise ValueError("PD edge endpoints have inconsistent orientations.")
+    if any(orientation is None for orientation in orientations):
+        raise ValueError(
+            "PD code does not determine the orientation of every component."
+        )
+
     endpoint_roles: dict[Edge, dict[str, int]] = {edge: {} for edge in edges}
     crossings: list[GraphCrossing] = []
 
     for vertex, (under_in, over_first, under_out, over_second) in enumerate(
         pd_code
     ):
-        if successors[under_in] != under_out:
-            raise ValueError(
-                "PD crossing positions do not match the diagram's oriented "
-                "under-strand successor."
-            )
-
-        if successors[over_first] == over_second:
+        if orientations[vertex] == 0:
             writhe = -1
             over_in, over_out = over_first, over_second
-        elif successors[over_second] == over_first:
+        else:
             writhe = 1
             over_in, over_out = over_second, over_first
-        else:
-            raise ValueError(
-                "PD crossing positions do not match the diagram's oriented "
-                "over-strand successor."
-            )
 
         crossings.append(
             GraphCrossing(
@@ -365,8 +407,8 @@ def to_graph(diagram: LinkDiagram) -> CombinatorialLinkDiagram:
     TypeError
         If ``diagram`` is not a ``LinkDiagram``.
     ValueError
-        If the diagram is invalid or its crossing rotations are not spherical
-        planar.
+        If the diagram is invalid, an orientation is ambiguous, or its
+        crossing rotations are not spherical planar.
     """
     if not isinstance(diagram, LinkDiagram):
         raise TypeError("diagram must be a LinkDiagram.")

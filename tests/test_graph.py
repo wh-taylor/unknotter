@@ -93,6 +93,49 @@ def test_to_graph_checks_face_cycles_componentwise_for_split_projection():
     )
 
 
+@pytest.mark.parametrize(
+    "diagram",
+    [
+        UNKNOT,
+        reflect(UNKNOT),
+        disjoint_union(UNKNOT, UNKNOT),
+        disjoint_union(UNKNOT, reflect(UNKNOT)),
+        torus_link(2, 2),
+    ],
+)
+def test_to_graph_orients_two_edge_components(diagram):
+    model = to_graph(diagram)
+
+    assert model.to_pd_code() == diagram.pd_code
+    assert sum(crossing.writhe for crossing in model.vertices) == get_writhe(diagram)
+
+
+@pytest.mark.parametrize(
+    "diagram, expected_writhe, expected_components",
+    [
+        (UNKNOT, 1, 1),
+        (reflect(UNKNOT), -1, 1),
+        (disjoint_union(UNKNOT, reflect(UNKNOT)), 0, 2),
+        (knot(3, 1), -3, 1),
+        (knot(4, 1), 0, 1),
+        (torus_link(2, 2), -2, 2),
+    ],
+)
+def test_writhe_and_component_reference_values(diagram, expected_writhe, expected_components):
+    # Cross-checked with Spherogram 2.4.1 using the same PD crossings.
+    assert get_writhe(diagram) == expected_writhe
+    assert to_graph(diagram).n_link_components == expected_components
+
+
+def test_ambiguous_two_edge_component_is_rejected():
+    diagram = LinkDiagram([(3, 1, 4, 2), (4, 1, 3, 2)])
+
+    assert diagram.is_valid()
+    for operation in (to_graph, get_writhe, jones):
+        with pytest.raises(ValueError, match="does not determine the orientation"):
+            operation(diagram)
+
+
 def test_to_graph_rejects_non_spherical_crossing_rotations():
     non_planar = LinkDiagram(
         [(2, 6, 3, 1), (1, 5, 2, 6), (3, 4, 4, 5)]

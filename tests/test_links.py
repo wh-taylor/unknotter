@@ -70,6 +70,14 @@ def test_slides_preserve_components_using_single_crossing_unknots():
     assert slid.n_components == 2
     assert_edge_cycles_are_traversable(slid)
 
+    for move in get_moves(diagram):
+        if move.kind not in (MoveKind.SLIDE, MoveKind.UNPOKE, MoveKind.UNTWIST):
+            continue
+        result = apply_move(diagram, move)
+        assert to_graph(result).to_pd_code() == result.pd_code
+        assert result.n_components == diagram.n_components
+        assert jones(result) == jones(diagram)
+
 
 def test_infinity_unknots_have_no_untwistables():
     for pd_code in (

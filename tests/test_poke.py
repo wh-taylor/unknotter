@@ -47,3 +47,16 @@ def test_infinity_unknot_2():
     assert poke(LinkDiagram([(1, 1, 2, 2)]), 2, 1) == LinkDiagram(
         [(4, 2, 5, 1), (5, 2, 6, 3), (6, 4, 1, 3)]
     )
+
+
+@pytest.mark.parametrize("diagram", [knot(3, 1), torus_link(2, 2)])
+def test_poke_candidates_preserve_planarity_and_jones(diagram):
+    for under, over in get_pokables(diagram):
+        result = poke(diagram, under, over)
+        assert to_graph(result).to_pd_code() == result.pd_code
+        assert jones(result) == jones(diagram)
+
+
+def test_poke_rejects_missing_edge_for_unknot():
+    with pytest.raises(ReidemeisterError, match="belong"):
+        poke(UNKNOT, 1, 3)

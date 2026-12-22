@@ -32,6 +32,15 @@ Run the complete test suite with:
 uv run --locked --extra dev python -m pytest -q
 ```
 
+GitHub Actions also runs the suite on Python 3.12, 3.13, and 3.14 and checks
+that an installed package can load its bundled catalog.
+
+For reproducible research, record `git rev-parse HEAD`, `git status --short`,
+the Python version, input PD codes, and any random seeds and parameters. If
+the checkout has uncommitted changes, archive the patch as well. A tagged
+release is useful only after the intended changes are committed and tested;
+until then, install a specific commit rather than a moving branch.
+
 To run one test module or a focused test, pass pytest's normal path and
 selection arguments:
 

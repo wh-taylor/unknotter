@@ -5,6 +5,7 @@ import math
 import random
 import time
 from unknotter.diagram import LinkDiagram, Edge, Crossing, PDNotation, ReidemeisterError
+from unknotter.graph import to_graph
 from unknotter.properties import get_edges
 from unknotter.catalog import UNKNOT
 
@@ -745,6 +746,8 @@ def poke(self: LinkDiagram, under_edge: Edge, over_edge: Edge) -> LinkDiagram:
     """
     if under_edge == over_edge:
         raise ReidemeisterError("cannot poke an edge underneath itself.")
+    if under_edge not in get_edges(self) or over_edge not in get_edges(self):
+        raise ReidemeisterError("poked edges must belong to the diagram.")
 
     # Handle infinity unknots as special cases.
     if self == LinkDiagram([(1, 2, 2, 1)]):
@@ -776,12 +779,9 @@ def poke(self: LinkDiagram, under_edge: Edge, over_edge: Edge) -> LinkDiagram:
     if not face_orientations:
         if projection_components[under_edge] == projection_components[over_edge]:
             raise ReidemeisterError("can only poke edges along the same face.")
-        face_orientations = [
-            "negative_cw",
-            "negative_ccw",
-            "positive_cw",
-            "positive_ccw",
-        ]
+    for orientation in ("negative_cw", "negative_ccw", "positive_cw", "positive_ccw"):
+        if orientation not in face_orientations:
+            face_orientations.append(orientation)
 
     occurrences = {
         edge: [
@@ -816,6 +816,11 @@ def poke(self: LinkDiagram, under_edge: Edge, over_edge: Edge) -> LinkDiagram:
                 )
                 candidate = LinkDiagram(crossings)
                 if _has_oriented_edge_cycles(candidate):
+                    # The retained endpoints can produce a nonplanar rotation.
+                    try:
+                        to_graph(candidate)
+                    except ValueError:
+                        continue
                     return candidate
 
     raise ReidemeisterError("could not orient the resulting poke.")
@@ -1085,7 +1090,10 @@ def apply_random_move(
 
     The move categories are weighted by ``exp(-beta)``, ``exp(beta)``,
     ``exp(-2 * beta)``, ``exp(2 * beta)``, and ``1`` for twists, untwists,
-    pokes, unpokes, and slides, respectively.
+    pokes, unpokes, and slides, respectively. Empty categories receive zero
+    weight. A candidate is selected uniformly within the chosen category;
+    twists additionally select uniformly among the four twist kinds. Thus
+    individual moves are not generally equiprobable.
 
     Parameters
     ----------
@@ -1153,7 +1161,13 @@ def apply_random_move(
         return apply_random_move(self, beta, rng)
     raise RuntimeError("no Reidemeister move could be applied.")
 
-def randomeister(self: LinkDiagram, moves: int, beta: float, show: bool = False) -> list[LinkDiagram]:
+def randomeister(
+    self: LinkDiagram,
+    moves: int,
+    beta: float,
+    show: bool = False,
+    rng: random.Random | None = None,
+) -> list[LinkDiagram]:
     """Generate a sequence of diagrams by repeatedly applying random moves.
 
     Parameters
@@ -1166,6 +1180,8 @@ def randomeister(self: LinkDiagram, moves: int, beta: float, show: bool = False)
         Parameter passed to :func:`apply_random_move`.
     show : bool, default=False
         If True, print the crossing count after each move.
+    rng : random.Random, optional
+        Random-number generator to use for every move.
 
     Returns
     -------
@@ -1175,7 +1191,7 @@ def randomeister(self: LinkDiagram, moves: int, beta: float, show: bool = False)
     diagrams: list[LinkDiagram] = [self]
     diagram = self
     for _ in range(moves):
-        diagram = apply_random_move(diagram, beta)
+        diagram = apply_random_move(diagram, beta, rng)
         diagrams.append(diagram)
         if show: print(len(diagram.crossings))
     return diagrams

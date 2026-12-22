@@ -17,6 +17,20 @@ def test_two_component_unlink_bracket():
     assert kauffman_bracket(unlink) == Polynomial({4: -1, 8: -1})
 
 
+@pytest.mark.parametrize("first", [UNKNOT, reflect(UNKNOT)])
+@pytest.mark.parametrize("second", [UNKNOT, reflect(UNKNOT)])
+def test_split_unlink_writhe_and_jones_are_consistent(first, second):
+    unlink = disjoint_union(first, second)
+
+    assert get_writhe(unlink) == get_writhe(first) + get_writhe(second)
+    assert jones(unlink) == Polynomial({-0.5: -1, 0.5: -1})
+    for move in (
+        left_positive_twist, left_negative_twist,
+        right_positive_twist, right_negative_twist,
+    ):
+        assert jones(move(unlink, 1)) == jones(unlink)
+
+
 def test_link_properties_reject_an_empty_pd_code():
     with pytest.raises(ValueError):
         kauffman_bracket(LinkDiagram([]))

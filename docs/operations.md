@@ -117,6 +117,31 @@ The `MoveKind` values are
 `RIGHT_POSITIVE_TWIST`, `RIGHT_NEGATIVE_TWIST`, `UNTWIST`, `POKE`, `UNPOKE`,
 and `SLIDE`.
 
+## Reproducible random walks
+
+Pass a seeded `random.Random` to `randomeister` to use the same generator for
+every step:
+
+```python
+import random
+
+seed = 42
+walk = ut.randomeister(ut.knot(3, 1), moves=5, beta=1, rng=random.Random(seed))
+```
+
+`apply_random_move` chooses among nonempty move categories with weights
+`exp(-beta)`, `exp(beta)`, `exp(-2*beta)`, `exp(2*beta)`, and `1` for
+twists, untwists, pokes, unpokes, and slides. It then chooses uniformly among
+candidates in the selected category; a twist also chooses uniformly among its
+four variants. Individual moves are therefore not uniformly sampled. An
+unsupported candidate that raises `NotImplementedError` is retried, which
+can further change the distribution. No uniform or stationary distribution
+over diagrams is guaranteed.
+
+Record the seed, `beta`, input PD code, Python version, and exact library
+commit, including any uncommitted changes. A seed alone does not guarantee
+identical results across library or Python versions.
+
 ## Combine diagrams
 
 `disjoint_union(first, *others)` combines diagrams without joining their
