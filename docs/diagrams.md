@@ -1,7 +1,8 @@
 # Diagrams and Construction
 
 The central object in Unknotter is `LinkDiagram`. It stores an oriented
-diagram as a list of planar-diagram (PD) crossing tuples. Use this page when
+diagram as planar-diagram (PD) crossing tuples and incoming over-strand
+positions. Use this page when
 you need to understand the edge-label conventions, build diagrams, or decide
 whether an input is structurally valid.
 
@@ -35,8 +36,33 @@ assert hopf.is_valid()
 assert hopf.n_components == 2
 ```
 
-The constructor stores the supplied code without validating it. This lets you
-construct a candidate PD code and then check it explicitly.
+The constructor copies the supplied code without validating its structure.
+This lets you construct a candidate PD code and then check it explicitly.
+
+## Incoming over-strands
+
+`incoming_over` records the zero-based position (`1` or `3`) of the incoming
+over-strand for each crossing, in PD row order. Supply it explicitly when the
+intended orientation matters:
+
+```python
+crossings = [(5, 1, 6, 2), (6, 1, 3, 2), (3, 5, 4, 4)]
+first = ut.LinkDiagram(crossings, incoming_over=(1, 3, 3))
+second = ut.LinkDiagram(crossings, incoming_over=(3, 1, 3))
+
+assert first.is_valid() and second.is_valid()
+assert first.incoming_over != second.incoming_over
+```
+
+The constructor rejects a sequence with the wrong length or values other
+than `1` and `3`. `is_valid()` checks whether the positions are consistent
+with the edge orientations.
+
+When omitted, positions are inferred from the edge cycles and endpoint
+constraints. If a direction is still ambiguous, the first unassigned crossing
+in PD row order is assigned position `1` and the constraints are propagated.
+This deterministic choice need not be the intended orientation and can depend
+on crossing order.
 
 ## Structural validation and components
 
@@ -46,20 +72,17 @@ construct a candidate PD code and then check it explicitly.
 - Every crossing has four integer edge labels in the expected range.
 - Every edge label occurs exactly twice.
 - Opposite crossing positions form contiguous oriented edge cycles.
+- Incoming and outgoing positions are consistent at both ends of every edge.
 
 It does **not** validate that the crossing rotations form a spherical planar
 projection. Use [`to_graph()`](graph-model.md) when you need that additional
 check.
 
-A two-edge component that passes only over crossings can have an ambiguous
-orientation: its cyclic labels are the same in either direction. `is_valid()`
-does not reject that ambiguity. Orientation-dependent operations such as
-`to_graph()`, `get_writhe()`, and `jones()` raise `ValueError` rather than
-choosing a direction.
+A two-edge component that passes only over crossings illustrates why the
+separate positions matter: its cyclic labels are the same in either direction.
 
-`components` returns a tuple of components, each represented by its edge
-labels. `n_components` is the number of those groups. Accessing either
-property on an invalid diagram raises `ValueError`.
+`components_edges` returns a tuple of edge-label groups; `components` returns
+the corresponding component diagrams. `n_components` is the number of groups.
 
 ```python
 print(hopf.components)
@@ -126,8 +149,8 @@ if custom.is_valid():
     print(custom.components)
 ```
 
-`pd_code` is a public mutable list. If you edit it directly, call
-`is_valid()` again before using operations that assume a valid diagram.
+`pd_code` and `incoming_over` are read-only tuples. To change either, construct
+a new `LinkDiagram`; mutable inputs are copied.
 Unknotter operations generally return new diagram objects rather than
 modifying the input; see [Diagram operations](operations.md).
 
@@ -140,8 +163,10 @@ text = ut.get_plaintext_code(custom)
 print(text)  # [[1;4;2;3];[3;2;4;1]]
 ```
 
-This is a compact output format; the library does not currently provide a
-matching parser for it.
+This format contains only the four-entry PD rows, not `incoming_over`, so it
+can lose orientation information. The library does not currently provide a
+matching parser for it. To reconstruct a diagram without losing orientation,
+store both `pd_code` and `incoming_over`.
 
 ## Diagram equality
 

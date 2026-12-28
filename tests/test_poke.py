@@ -53,7 +53,7 @@ def test_infinity_unknot_2():
 def test_poke_candidates_preserve_planarity_and_jones(diagram):
     for under, over in get_pokables(diagram):
         result = poke(diagram, under, over)
-        assert to_graph(result).to_pd_code() == result.pd_code
+        assert tuple(to_graph(result).to_pd_code()) == result.pd_code
         assert jones(result) == jones(diagram)
 
 

@@ -31,3 +31,62 @@ def test_unlink_components_use_single_crossing_unknot_forms():
     assert unlink.components_edges == ((1, 2), (3, 4))
     assert reverse(unlink).n_components == 2
     assert reflect(unlink).n_components == 2
+
+
+def test_pd_code_and_orientation_are_immutable_copies():
+    crossings = [[3, 1, 4, 2], [4, 1, 3, 2]]
+    positions = [1, 3]
+    diagram = LinkDiagram(crossings, incoming_over=positions)
+
+    crossings[0][0] = 99
+    positions[0] = 3
+    assert diagram.pd_code == ((3, 1, 4, 2), (4, 1, 3, 2))
+    assert diagram.incoming_over == (1, 3)
+    with pytest.raises(TypeError):
+        diagram.pd_code[0] = (1, 2, 3, 4)
+    with pytest.raises(TypeError):
+        diagram.incoming_over[0] = 3
+
+
+@pytest.mark.parametrize("positions", [(1,), (1, 2), (1, True), (1, 3, 1)])
+def test_incoming_over_rejects_invalid_shape_or_position(positions):
+    with pytest.raises(ValueError, match="incoming_over"):
+        LinkDiagram([(3, 1, 4, 2), (4, 1, 3, 2)], incoming_over=positions)
+
+
+def test_inconsistent_incoming_over_is_not_a_valid_diagram():
+    diagram = LinkDiagram(
+        [(3, 1, 4, 2), (4, 1, 3, 2)],
+        incoming_over=(1, 1),
+    )
+
+    assert not diagram.is_valid()
+    with pytest.raises(ValueError, match="invalid"):
+        to_graph(diagram)
+
+
+def test_unresolvable_implicit_orientation_is_not_a_valid_diagram():
+    diagram = LinkDiagram([(1, 1, 2, 3), (3, 4, 2, 4)])
+
+    assert not diagram.is_valid()
+    with pytest.raises(ValueError):
+        _ = diagram.incoming_over
+
+
+def test_missing_incoming_edge_reports_value_error():
+    with pytest.raises(ValueError, match="edge 3 has no incoming"):
+        LinkDiagram([(1, 2, 2, 1)])._get_forth_index(3)
+
+
+def test_oriented_diagram_equality_survives_relabeling_and_row_order():
+    crossings = [(5, 1, 6, 2), (6, 1, 3, 2), (3, 5, 4, 4)]
+    first = LinkDiagram(crossings, incoming_over=(1, 3, 3))
+    reordered = LinkDiagram(
+        [crossings[1], crossings[0], crossings[2]], incoming_over=(3, 1, 3)
+    )
+    opposite = LinkDiagram(crossings, incoming_over=(3, 1, 3))
+
+    assert first == reordered == first.shift(1)
+    assert hash(first) == hash(reordered) == hash(first.shift(1))
+    assert first != opposite
+    assert not first.identical(opposite)

@@ -10,7 +10,7 @@ def test_to_graph_encodes_the_six_tuple_and_pd_rotation_face_cycles():
     assert model.n_edges == 6
     assert model.n_link_components == 1
     assert len(model.face_cycles) == 5
-    assert model.to_pd_code() == diagram.pd_code
+    assert tuple(model.to_pd_code()) == diagram.pd_code
     assert sum(crossing.writhe for crossing in model.vertices) == get_writhe(
         diagram
     )
@@ -41,7 +41,7 @@ def test_to_graph_keeps_link_components_and_crossing_incidence():
     assert model.n_link_components == 2
     assert model.projection_components == ((0, 1),)
     assert len(model.face_cycles) == 4
-    assert model.to_pd_code() == hopf_link.pd_code
+    assert tuple(model.to_pd_code()) == hopf_link.pd_code
 
 
 def test_pd_rotation_face_cycles_support_both_crossing_signs():
@@ -52,7 +52,7 @@ def test_pd_rotation_face_cycles_support_both_crossing_signs():
         crossing.writhe for model in models for crossing in model.vertices
     } == {-1, 1}
     for diagram, model in zip(diagrams, models, strict=True):
-        assert model.to_pd_code() == diagram.pd_code
+        assert tuple(model.to_pd_code()) == diagram.pd_code
         assert (
             model.n_crossings - model.n_edges + len(model.face_cycles)
             == 2 * len(model.projection_components)
@@ -106,7 +106,7 @@ def test_to_graph_checks_face_cycles_componentwise_for_split_projection():
 def test_to_graph_orients_two_edge_components(diagram):
     model = to_graph(diagram)
 
-    assert model.to_pd_code() == diagram.pd_code
+    assert tuple(model.to_pd_code()) == diagram.pd_code
     assert sum(crossing.writhe for crossing in model.vertices) == get_writhe(diagram)
 
 
@@ -127,13 +127,41 @@ def test_writhe_and_component_reference_values(diagram, expected_writhe, expecte
     assert to_graph(diagram).n_link_components == expected_components
 
 
-def test_ambiguous_two_edge_component_is_rejected():
-    diagram = LinkDiagram([(3, 1, 4, 2), (4, 1, 3, 2)])
+@pytest.mark.parametrize("incoming_over", [(1, 3), (3, 1)])
+def test_ambiguous_two_edge_component_has_explicit_orientation(incoming_over):
+    diagram = LinkDiagram(
+        [(3, 1, 4, 2), (4, 1, 3, 2)],
+        incoming_over=incoming_over,
+    )
 
     assert diagram.is_valid()
-    for operation in (to_graph, get_writhe, jones):
-        with pytest.raises(ValueError, match="does not determine the orientation"):
-            operation(diagram)
+    graph = to_graph(diagram)
+    assert graph.to_diagram().identical(diagram)
+    assert graph.to_diagram().incoming_over == incoming_over
+    assert sum(crossing.writhe for crossing in graph.vertices) == get_writhe(diagram)
+    assert jones(diagram) == Polynomial({-0.5: -1, 0.5: -1})
+
+
+def test_ambiguous_pd_code_has_a_deterministic_default_orientation():
+    crossings = [(3, 1, 4, 2), (4, 1, 3, 2)]
+    first = LinkDiagram(crossings)
+    second = LinkDiagram(crossings)
+
+    assert first.incoming_over == second.incoming_over == (1, 3)
+    assert to_graph(first).to_diagram().identical(first)
+
+
+def test_ambiguous_orientations_reverse_directed_edges():
+    crossings = [(3, 1, 4, 2), (4, 1, 3, 2)]
+    first = to_graph(LinkDiagram(crossings, incoming_over=(1, 3)))
+    second = to_graph(LinkDiagram(crossings, incoming_over=(3, 1)))
+
+    first_edges = {edge.label: edge.incidence for edge in first.edges}
+    second_edges = {edge.label: edge.incidence for edge in second.edges}
+    for label in (1, 2):
+        assert second_edges[label] == first_edges[label][::-1]
+    for label in (3, 4):
+        assert second_edges[label] == first_edges[label]
 
 
 def test_to_graph_rejects_non_spherical_crossing_rotations():

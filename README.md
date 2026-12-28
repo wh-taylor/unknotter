@@ -83,8 +83,11 @@ if custom_hopf.is_valid():
 ```
 
 `LinkDiagram.is_valid()` checks structural validity of the PD code. It does
-not verify that the crossing orientations or projection are planar;
-`to_graph()` performs those additional checks.
+check consistency of the incoming over-strand positions, but does not check
+planarity; `to_graph()` performs the planarity check. `pd_code` and
+`incoming_over` are read-only tuples. Pass `incoming_over` explicitly to
+preserve a particular orientation when the PD rows alone are ambiguous; see
+[diagrams and construction](docs/diagrams.md#incoming-over-strands).
 
 ### Reidemeister Moves & Diagram Operations
 
@@ -123,7 +126,7 @@ connected = ut.connected_sum(trefoil, figure_eight)
 `gauss_code()` returns one signed sequence per component. Crossing IDs are
 one-based PD row indices; positive entries denote overcrossings and negative
 entries denote undercrossings. Components follow `LinkDiagram.components`
-order; each traversal starts at the earliest PD occurrence of that component's
+order; each traversal starts at the incoming occurrence of that component's
 smallest edge label.
 
 `dt_notation()` returns classical Dowker-Thistlethwaite notation for a
@@ -166,8 +169,8 @@ print("Boundary walks |F|:", len(graph.face_cycles))
 print("Link components:", graph.n_link_components)
 print("Projection components:", len(graph.projection_components))
 
-# Exact lossless round-trip back to PD notation
-assert graph.to_pd_code() == hopf.pd_code
+# Preserve both PD rows and incoming over-strand positions
+assert graph.to_diagram().identical(hopf)
 ```
 
 ### Spherical Planarity & Disconnected Projections
@@ -184,8 +187,8 @@ assert graph.to_pd_code() == hopf.pd_code
 
 | Module / Category | Key Functions & Classes |
 | :--- | :--- |
-| **Core Diagram** | `LinkDiagram`, `is_valid()`, `pd_code`, `components`, `n_components` |
-| **Graph Compilation** | `to_graph()`, `CombinatorialLinkDiagram`, `GraphCrossing`, `GraphEdge`, `to_pd_code()` |
+| **Core Diagram** | `LinkDiagram`, `is_valid()`, `pd_code`, `incoming_over`, `components`, `n_components` |
+| **Graph Compilation** | `to_graph()`, `CombinatorialLinkDiagram`, `GraphCrossing`, `GraphEdge`, `to_pd_code()`, `to_diagram()` |
 | **Catalogs & Constructors** | `knot()`, `first_n_knots()`, `torus_link()`, `torus_knot()` |
 | **Reidemeister Moves** | `left_positive_twist()`, `right_positive_twist()`, `left_negative_twist()`, `right_negative_twist()`, `untwist()`, `poke()`, `unpoke()`, `slide()` |
 | **Move Discovery** | `get_twistables()`, `get_untwistables()`, `get_pokables()`, `get_unpokables()`, `get_slidables()` |

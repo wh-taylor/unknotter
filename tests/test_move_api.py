@@ -1,5 +1,6 @@
 from tests.__init__ import *
 import random
+import unknotter.reidemeister as reidemeister
 
 
 def test_moves_are_deterministic_and_transitions_apply_them():
@@ -53,3 +54,30 @@ def test_random_walk_accepts_a_reproducible_generator():
     assert [diagram.pd_code for diagram in first] == [
         diagram.pd_code for diagram in second
     ]
+
+
+@pytest.mark.parametrize("positions", [(1, 3, 3), (3, 1, 3)])
+def test_random_walk_accepts_ambiguous_component_orientations(positions):
+    diagram = LinkDiagram(
+        [(5, 1, 6, 2), (6, 1, 3, 2), (3, 5, 4, 4)],
+        incoming_over=positions,
+    )
+    walk = randomeister(diagram, 8, beta=0.5, rng=random.Random(3))
+
+    assert len(walk) == 9
+    for result in walk:
+        assert result.is_valid()
+        assert to_graph(result).to_diagram().identical(result)
+
+
+def test_random_move_propagates_unexpected_not_implemented_error(monkeypatch):
+    class FirstChoice:
+        def choices(self, population, weights=None):
+            return [population[0]]
+
+    def unsupported_move(diagram, edge):
+        raise NotImplementedError("unexpected failure")
+
+    monkeypatch.setattr(reidemeister, "left_positive_twist", unsupported_move)
+    with pytest.raises(NotImplementedError, match="unexpected failure"):
+        apply_random_move(TREFOIL, beta=1, rng=FirstChoice())

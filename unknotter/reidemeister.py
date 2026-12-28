@@ -322,16 +322,18 @@ def _has_oriented_edge_cycles(self: LinkDiagram) -> bool:
     try:
         for edge in range(1, 2 * len(self.crossings) + 1):
             self._get_forth_index(edge)
-    except NotImplementedError:
+    except ValueError:
         return False
     return True
 
 
-def _preserve_component_count(crossings: PDNotation, component_count: int) -> LinkDiagram:
+def _preserve_component_count(
+    crossings: PDNotation, component_count: int, incoming_over: list[int]
+) -> LinkDiagram:
     """Restore missing components with single-crossing unknot diagrams."""
     current_count = 0
     if crossings:
-        candidate = LinkDiagram(crossings)
+        candidate = LinkDiagram(crossings, incoming_over=incoming_over)
         if not candidate.is_valid():
             raise ReidemeisterError("move produced an invalid PD code.")
         current_count = candidate.n_components
@@ -342,8 +344,9 @@ def _preserve_component_count(crossings: PDNotation, component_count: int) -> Li
         crossings.append(
             (first_edge, first_edge + 1, first_edge + 1, first_edge)
         )
+        incoming_over.append(1)
         current_count += 1
-    return LinkDiagram(crossings)
+    return LinkDiagram(crossings, incoming_over=incoming_over)
 
 
 def _relabel_after_contractions(
@@ -443,16 +446,16 @@ def _twist(self: LinkDiagram, edge: Edge, crossing: Crossing) -> LinkDiagram:
         for edge_index, crossing_edge in enumerate(row)
         if crossing_edge == edge
     ]
-    fallback = None
     for retained_occurrence in occurrences:
         crossings = _prepare_twist(self, edge, retained_occurrence)
-        candidate = LinkDiagram(crossings + [crossing])
-        if fallback is None and candidate.is_valid():
-            fallback = candidate
+        try:
+            candidate = LinkDiagram._from_partial_orientations(
+                crossings + [crossing], (*self.incoming_over, None)
+            )
+        except ValueError:
+            continue
         if _has_oriented_edge_cycles(candidate):
             return candidate
-    if self.n_components == 1 and fallback is not None:
-        return fallback
     raise ReidemeisterError("could not orient the resulting twist.")
 
 def left_positive_twist(self: LinkDiagram, edge: Edge) -> LinkDiagram:
@@ -601,17 +604,16 @@ def untwist(self: LinkDiagram, edge: Edge) -> LinkDiagram:
     other_edges = [crossing_edge for crossing_edge in crossing if crossing_edge != edge]
     if len(other_edges) != 2:
         raise ReidemeisterError("given crossing is not a valid twist.")
+    if other_edges[0] == other_edges[1]:
+        return self
     merged_edges: dict[Edge, Edge] = {}
     removed_edges: set[Edge] = {edge}
-    if other_edges[0] == other_edges[1]:
-        removed_edges.add(other_edges[0])
-    else:
-        if not any(
-            other_edges[0] in component and other_edges[1] in component
-            for component in self.components_edges
-        ):
-            raise ReidemeisterError("twist edges belong to different components.")
-        merged_edges[max(other_edges)] = min(other_edges)
+    if not any(
+        other_edges[0] in component and other_edges[1] in component
+        for component in self.components_edges
+    ):
+        raise ReidemeisterError("twist edges belong to different components.")
+    merged_edges[max(other_edges)] = min(other_edges)
 
     crossings = [
         row for index, row in enumerate(self.crossings)
@@ -623,7 +625,11 @@ def untwist(self: LinkDiagram, edge: Edge) -> LinkDiagram:
         merged_edges,
         removed_edges,
     )
-    return _preserve_component_count(crossings, self.n_components)
+    incoming_over = [
+        position for index, position in enumerate(self.incoming_over)
+        if index != crossing_index
+    ]
+    return _preserve_component_count(crossings, self.n_components, incoming_over)
 
 def _prepare_poke(
     self: LinkDiagram,
@@ -814,7 +820,12 @@ def poke(self: LinkDiagram, under_edge: Edge, over_edge: Edge) -> LinkDiagram:
                     under_edge,
                     face_orientation,
                 )
-                candidate = LinkDiagram(crossings)
+                try:
+                    candidate = LinkDiagram._from_partial_orientations(
+                        crossings, (*self.incoming_over, None, None)
+                    )
+                except ValueError:
+                    continue
                 if _has_oriented_edge_cycles(candidate):
                     # The retained endpoints can produce a nonplanar rotation.
                     try:
@@ -911,7 +922,11 @@ def unpoke(self: LinkDiagram, edge1: Edge, edge2: Edge) -> LinkDiagram:
         merged_edges,
         removed_edges,
     )
-    return _preserve_component_count(crossings, self.n_components)
+    incoming_over = [
+        position for index, position in enumerate(self.incoming_over)
+        if index not in removed_indices
+    ]
+    return _preserve_component_count(crossings, self.n_components, incoming_over)
 
 def slide(self: LinkDiagram, edge1: Edge, edge2: Edge, edge3: Edge) -> LinkDiagram:
     """Apply a Reidemeister III move across a triangular face.
@@ -968,7 +983,7 @@ def slide(self: LinkDiagram, edge1: Edge, edge2: Edge, edge3: Edge) -> LinkDiagr
     
     crossings = [tuple(crossing) for crossing in crossings]
 
-    return LinkDiagram(crossings)
+    return LinkDiagram(crossings, incoming_over=self.incoming_over)
 
 
 def get_moves(self: LinkDiagram) -> list[Move]:
@@ -1131,34 +1146,31 @@ def apply_random_move(
 
     move_decision = choose([1, 2, 3, 4, 5], weights=weights)[0]
 
-    try:
-        match move_decision:
-            case 1:
-                edge = choose(twistables)[0]
-                twist_decision = choose([1, 2, 3, 4])[0]
-                match twist_decision:
-                    case 1:
-                        return left_positive_twist(self, edge)
-                    case 2:
-                        return left_negative_twist(self, edge)
-                    case 3:
-                        return right_positive_twist(self, edge)
-                    case 4:
-                        return right_negative_twist(self, edge)
-            case 2:
-                edge = choose(untwistables)[0]
-                return untwist(self, edge)
-            case 3:
-                edges = choose(pokables)[0]
-                return poke(self, *edges)
-            case 4:
-                edges = choose(unpokables)[0]
-                return unpoke(self, *edges)
-            case 5:
-                edges = choose(slidables)[0]
-                return slide(self, *edges)
-    except NotImplementedError:
-        return apply_random_move(self, beta, rng)
+    match move_decision:
+        case 1:
+            edge = choose(twistables)[0]
+            twist_decision = choose([1, 2, 3, 4])[0]
+            match twist_decision:
+                case 1:
+                    return left_positive_twist(self, edge)
+                case 2:
+                    return left_negative_twist(self, edge)
+                case 3:
+                    return right_positive_twist(self, edge)
+                case 4:
+                    return right_negative_twist(self, edge)
+        case 2:
+            edge = choose(untwistables)[0]
+            return untwist(self, edge)
+        case 3:
+            edges = choose(pokables)[0]
+            return poke(self, *edges)
+        case 4:
+            edges = choose(unpokables)[0]
+            return unpoke(self, *edges)
+        case 5:
+            edges = choose(slidables)[0]
+            return slide(self, *edges)
     raise RuntimeError("no Reidemeister move could be applied.")
 
 def randomeister(

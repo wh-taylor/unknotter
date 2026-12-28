@@ -22,8 +22,8 @@ print("face-boundary cycles:", graph.face_cycles)
 
 `to_graph()` raises `TypeError` if its argument is not a `LinkDiagram` and
 `ValueError` if the diagram is structurally invalid or cannot be compiled as a
-spherical planar oriented diagram, including when a component's orientation
-cannot be determined from its PD labels.
+spherical planar oriented diagram. Explicit or inferred incoming over-strand
+positions determine the directed graph.
 
 ## Meaning of the fields
 
@@ -59,19 +59,20 @@ crossing row order:
 diagram = ut.knot(3, 1)
 graph = ut.to_graph(diagram)
 
-assert graph.to_pd_code() == diagram.pd_code
+assert tuple(graph.to_pd_code()) == diagram.pd_code
+assert graph.to_diagram().identical(diagram)
 ```
 
-The model is lossless with respect to the source PD data represented by the
-compiler. It does not canonicalize diagrams up to relabeling or knot
-equivalence.
+`to_pd_code()` returns a list of four-entry rows, which alone may not preserve
+an ambiguous orientation. `to_diagram()` preserves both the PD code and its
+incoming over-strand positions. Neither method canonicalizes diagrams up to
+relabeling or knot equivalence.
 
 ## Spherical planarity and disconnected projections
 
 `LinkDiagram.is_valid()` checks PD structure and oriented component cycles.
-`to_graph()` adds checks that crossing positions are consistent with oriented
-strands and that each connected projection component satisfies the spherical
-Euler equation
+`to_graph()` checks the compiled directed graph and additionally requires each
+connected projection component to satisfy the spherical Euler equation
 
 ```text
 V_i - E_i + F_i = 2

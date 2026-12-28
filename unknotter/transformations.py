@@ -13,7 +13,18 @@ def reverse(self: LinkDiagram) -> LinkDiagram:
     LinkDiagram
         A diagram with the opposite orientation.
     """
-    return LinkDiagram([(d, c, b, a) if d < b else (b, a, d, c) for (a, b, c, d) in self.crossings])
+    mapping = {
+        edge: component[-index % len(component)]
+        for component in self.components_edges
+        for index, edge in enumerate(component)
+    }
+    return LinkDiagram(
+        [
+            (mapping[c], mapping[d], mapping[a], mapping[b])
+            for a, b, c, d in self.crossings
+        ],
+        incoming_over=self.incoming_over,
+    )
 
 
 def reflect(self: LinkDiagram) -> LinkDiagram:
@@ -29,7 +40,10 @@ def reflect(self: LinkDiagram) -> LinkDiagram:
     LinkDiagram
         A diagram of the reflected link.
     """
-    return LinkDiagram([(a, d, c, b) for (a, b, c, d) in self.crossings])
+    return LinkDiagram(
+        [(a, d, c, b) for (a, b, c, d) in self.crossings],
+        incoming_over=[4 - position for position in self.incoming_over],
+    )
 
 def disjoint_union(self: LinkDiagram, *others: LinkDiagram) -> LinkDiagram:
     """Return the disjoint union of this diagram and any additional diagrams.
@@ -78,7 +92,10 @@ def _disjoint_union(self: LinkDiagram, other: LinkDiagram) -> LinkDiagram:
         raise ValueError("cannot combine invalid diagrams.")
 
     other_shifted = other._shift_unbounded(2 * len(self.crossings))
-    return LinkDiagram(self.pd_code + other_shifted.pd_code)
+    return LinkDiagram(
+        self.pd_code + other_shifted.pd_code,
+        incoming_over=self.incoming_over + other.incoming_over,
+    )
 
 
 def _head_occurrences(
@@ -109,7 +126,7 @@ def _head_occurrences(
     for edge in range(1, 2 * len(diagram.crossings) + 1):
         try:
             crossing_index, edge_index = diagram._get_forth_index(edge)
-        except NotImplementedError as error:
+        except ValueError as error:
             raise ValueError("join requires oriented diagram edges.") from error
         result[edge + edge_shift] = (
             crossing_index + crossing_shift,
@@ -137,13 +154,8 @@ def _forward_occurrences(
     list of tuple of int
         ``(crossing_index, edge_index)`` positions for the edge.
     """
-    next_edge = diagram._next(edge)
-    return [
-        (crossing_index + crossing_shift, edge_index)
-        for crossing_index, crossing in enumerate(diagram.crossings)
-        for edge_index, crossing_edge in enumerate(crossing)
-        if crossing_edge == edge and crossing[(edge_index + 2) % 4] == next_edge
-    ]
+    crossing_index, edge_index = diagram._get_forth_index(edge)
+    return [(crossing_index + crossing_shift, edge_index)]
 
 
 def _build_joined_candidate(
@@ -153,6 +165,7 @@ def _build_joined_candidate(
     shifted_other_edge: Edge,
     self_head: tuple[int, int],
     other_head: tuple[int, int],
+    incoming_over: tuple[int, ...],
 ) -> LinkDiagram | None:
     """Build and validate a candidate diagram formed by splicing edge cycles.
 
@@ -221,13 +234,13 @@ def _build_joined_candidate(
         )
         for a, b, c, d in crossings
     ]
-    joined = LinkDiagram(joined_code)
+    joined = LinkDiagram(joined_code, incoming_over=incoming_over)
     if not joined.is_valid():
         return None
     try:
         for edge in next_edges:
             joined._get_forth_index(relabeling[edge])
-    except NotImplementedError:
+    except ValueError:
         return None
     return joined
 
@@ -337,6 +350,7 @@ def join(self: LinkDiagram, other: LinkDiagram, self_edge: Edge, other_edge: Edg
                 shifted_other_edge,
                 self_head,
                 other_head,
+                self.incoming_over + other.incoming_over,
             )
             if joined is not None:
                 return joined

@@ -48,7 +48,7 @@ def _component_encounters(self: LinkDiagram) -> list[list[tuple[int, bool]]]:
 
     component_encounters: list[list[tuple[int, bool]]] = []
     for component in components:
-        start = min(ports_by_edge[component[0]])
+        start = self._get_forth_index(component[0])
         port = start
         visited_ports: set[tuple[int, int]] = set()
         visited_edges: list[Edge] = []
@@ -76,7 +76,7 @@ def gauss_code(self: LinkDiagram) -> list[list[int]]:
     """Return the Gauss code of a diagram.
 
     Components follow ``LinkDiagram.components`` order. Each traversal starts
-    at the earliest PD occurrence of the component's smallest edge label and
+    at the incoming occurrence of the component's smallest edge label and
     follows crossing strands and matching edge labels. Crossing IDs are
     one-based PD row indices; positive IDs denote overcrossings and negative
     IDs denote undercrossings.
@@ -243,12 +243,13 @@ def get_writhe(self: LinkDiagram) -> int:
     Raises
     ------
     ValueError
-        If ``self`` is not structurally valid or its component orientations
-        cannot be determined from the PD code.
+        If ``self`` is structurally invalid or has inconsistent orientations.
     """
     _require_valid_diagram(self)
     _, successors = _strand_successors(self)
-    crossings, _ = _crossing_records(list(self.crossings), tuple(successors), successors)
+    crossings, _ = _crossing_records(
+        self.crossings, tuple(successors), successors, self.incoming_over
+    )
     return sum(crossing.writhe for crossing in crossings)
 
 def jones(self: LinkDiagram) -> Polynomial:
@@ -267,8 +268,7 @@ def jones(self: LinkDiagram) -> Polynomial:
     Raises
     ------
     ValueError
-        If ``self`` is not structurally valid or its component orientations
-        cannot be determined from the PD code.
+        If ``self`` is structurally invalid or has inconsistent orientations.
     """
     writhe = get_writhe(self)
     bracket = kauffman_bracket(self)

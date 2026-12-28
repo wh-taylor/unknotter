@@ -74,7 +74,7 @@ def test_slides_preserve_components_using_single_crossing_unknots():
         if move.kind not in (MoveKind.SLIDE, MoveKind.UNPOKE, MoveKind.UNTWIST):
             continue
         result = apply_move(diagram, move)
-        assert to_graph(result).to_pd_code() == result.pd_code
+        assert tuple(to_graph(result).to_pd_code()) == result.pd_code
         assert result.n_components == diagram.n_components
         assert jones(result) == jones(diagram)
 
@@ -96,3 +96,88 @@ def test_one_crossing_unknot_untwist_is_a_no_op():
         assert simplified.is_valid()
         assert simplified.n_components == 1
         assert len(simplified.pd_code) == 1
+
+
+@pytest.mark.parametrize("positions", [(1, 3, 3), (3, 1, 3)])
+@pytest.mark.parametrize(
+    "move",
+    [left_positive_twist, left_negative_twist, right_positive_twist, right_negative_twist],
+)
+def test_twists_preserve_explicit_component_orientation(positions, move):
+    diagram = LinkDiagram(
+        [(5, 1, 6, 2), (6, 1, 3, 2), (3, 5, 4, 4)],
+        incoming_over=positions,
+    )
+
+    for edge in get_twistables(diagram):
+        result = move(diagram, edge)
+        assert result.incoming_over[:3] == positions
+        assert to_graph(result).to_diagram().identical(result)
+        assert any(untwist(result, candidate) == diagram for candidate in get_untwistables(result))
+
+
+@pytest.mark.parametrize("positions", [(1, 3, 3), (3, 1, 3)])
+def test_pokes_preserve_explicit_component_orientation(positions):
+    diagram = LinkDiagram(
+        [(5, 1, 6, 2), (6, 1, 3, 2), (3, 5, 4, 4)],
+        incoming_over=positions,
+    )
+
+    for under, over in get_pokables(diagram):
+        result = poke(diagram, under, over)
+        assert result.incoming_over[:3] == positions
+        assert to_graph(result).to_diagram().identical(result)
+        assert any(unpoke(result, *candidate) == diagram for candidate in get_unpokables(result))
+
+
+@pytest.mark.parametrize("positions", [None, (1, 3), (3, 1)])
+@pytest.mark.parametrize("with_remaining_crossing", [False, True])
+def test_unpoke_restores_valid_crossingless_components(positions, with_remaining_crossing):
+    diagram = LinkDiagram([(3, 1, 4, 2), (4, 1, 3, 2)], incoming_over=positions)
+    if with_remaining_crossing:
+        diagram = disjoint_union(diagram, TREFOIL)
+
+    result = unpoke(diagram, 1, 3)
+
+    assert result.is_valid()
+    assert result.n_components == diagram.n_components
+    assert to_graph(result).to_diagram().identical(result)
+    assert jones(result) == jones(diagram)
+
+
+@pytest.mark.parametrize(
+    "crossings, positions",
+    [
+        ([(3, 1, 4, 2), (4, 1, 3, 2)], (1, 3)),
+        ([(3, 1, 4, 2), (4, 1, 3, 2)], (3, 1)),
+        ([(5, 1, 6, 2), (6, 1, 3, 2), (3, 5, 4, 4)], (1, 3, 3)),
+        ([(5, 1, 6, 2), (6, 1, 3, 2), (3, 5, 4, 4)], (3, 1, 3)),
+    ],
+)
+def test_all_moves_support_ambiguous_component_orientations(crossings, positions):
+    diagram = LinkDiagram(crossings, incoming_over=positions)
+    original_jones = jones(diagram)
+
+    for move in get_moves(diagram):
+        result = apply_move(diagram, move)
+        assert result.is_valid(), move
+        assert result.n_components == diagram.n_components
+        assert to_graph(result).to_diagram().identical(result)
+        assert jones(result) == original_jones
+
+
+@pytest.mark.parametrize("positions", [(1, 3), (3, 1)])
+def test_slide_preserves_untouched_ambiguous_component(positions):
+    slidable = LinkDiagram(
+        [
+            (8, 1, 9, 2), (2, 9, 3, 10), (3, 11, 4, 10),
+            (7, 5, 8, 4), (12, 6, 1, 5), (6, 12, 7, 11),
+            (13, 14, 14, 13),
+        ]
+    )
+    ambiguous = LinkDiagram([(3, 1, 4, 2), (4, 1, 3, 2)], incoming_over=positions)
+    diagram = disjoint_union(slidable, ambiguous)
+
+    result = slide(diagram, 1, 5, 8)
+    assert result.incoming_over[-2:] == positions
+    assert to_graph(result).to_diagram().identical(result)

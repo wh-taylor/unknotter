@@ -133,14 +133,13 @@ walk = ut.randomeister(ut.knot(3, 1), moves=5, beta=1, rng=random.Random(seed))
 `exp(-beta)`, `exp(beta)`, `exp(-2*beta)`, `exp(2*beta)`, and `1` for
 twists, untwists, pokes, unpokes, and slides. It then chooses uniformly among
 candidates in the selected category; a twist also chooses uniformly among its
-four variants. Individual moves are therefore not uniformly sampled. An
-unsupported candidate that raises `NotImplementedError` is retried, which
-can further change the distribution. No uniform or stationary distribution
-over diagrams is guaranteed.
+four variants. Individual moves are therefore not uniformly sampled. Errors
+from a selected move are propagated rather than retried. No uniform or
+stationary distribution over diagrams is guaranteed.
 
-Record the seed, `beta`, input PD code, Python version, and exact library
-commit, including any uncommitted changes. A seed alone does not guarantee
-identical results across library or Python versions.
+Record the seed, `beta`, input PD code and `incoming_over`, Python version,
+and exact library commit, including any uncommitted changes. A seed alone does
+not guarantee identical results across library or Python versions.
 
 ## Combine diagrams
 

@@ -72,7 +72,7 @@ component:
 - A positive ID marks an overcrossing; a negative ID marks an undercrossing.
 - The result has one sequence per component.
 - Component order follows `LinkDiagram.components`; traversal begins from a
-  deterministic PD occurrence for each component.
+  component's incoming occurrence of its smallest edge label.
 
 ```python
 trefoil = ut.knot(3, 1)
@@ -82,8 +82,8 @@ assert gauss == [[2, -1, 3, -2, 1, -3]]
 ```
 
 IDs refer to PD row order, so reordering crossing rows can change the code.
-The representation is deterministic for a given PD code, but is not a
-canonical identifier for a knot or link.
+The representation is deterministic for a given oriented diagram, but is not
+a canonical identifier for a knot or link.
 
 ## Dowker-Thistlethwaite notation
 
@@ -111,7 +111,8 @@ text = ut.get_plaintext_code(ut.knot(3, 1))
 print(text)
 ```
 
-This is a compact representation for display or storage. It is not a
+This is a compact representation for display or storage. It omits
+`incoming_over` and may therefore lose orientation information. It is not a
 canonical form, and Unknotter does not currently expose a parser for this
 string format.
 

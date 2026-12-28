@@ -1,7 +1,7 @@
 from __future__ import annotations
 from types import NotImplementedType
 from typing import Concatenate, cast
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from collections import defaultdict
 from itertools import permutations, product, combinations
 
@@ -22,15 +22,55 @@ class LinkDiagram:
     crossings, and a diagram's structure can be checked with :meth:`is_valid`.
     """
 
-    def __init__(self, pd_code):
+    def __init__(
+        self, pd_code: Sequence[Crossing], *, incoming_over: Sequence[int] | None = None
+    ):
         """Create a diagram from a PD code without validating it.
 
         Parameters
         ----------
         pd_code : PDNotation
             Crossing tuples describing the diagram.
+        incoming_over : sequence of int, optional
+            Position 1 or 3 of the incoming over-strand at each crossing.
+            When omitted, orientations are inferred; ambiguous components use
+            a deterministic convention.
         """
-        self._pd_code: PDNotation = pd_code
+        self._pd_code: tuple[Crossing, ...] = tuple(
+            cast(Crossing, tuple(crossing)) if isinstance(crossing, list) else crossing
+            for crossing in pd_code
+        )
+        self._incoming_over = None if incoming_over is None else tuple(incoming_over)
+        if self._incoming_over is not None and (
+            len(self._incoming_over) != len(self._pd_code)
+            or any(type(position) is not int or position not in (1, 3) for position in self._incoming_over)
+        ):
+            raise ValueError("incoming_over must contain one position, 1 or 3, per crossing.")
+
+    def _resolve_incoming_over(
+        self, positions: Sequence[int | None] | None
+    ) -> tuple[int, ...]:
+        from unknotter.graph import _crossing_records, _strand_successors
+
+        _, successors = _strand_successors(self)
+        crossings, _ = _crossing_records(
+            self.crossings, tuple(successors), successors, positions
+        )
+        return tuple(1 if crossing.writhe == -1 else 3 for crossing in crossings)
+
+    @classmethod
+    def _from_partial_orientations(
+        cls, pd_code: Sequence[Crossing], positions: Sequence[int | None]
+    ) -> LinkDiagram:
+        diagram = cls(pd_code)
+        return cls(pd_code, incoming_over=diagram._resolve_incoming_over(positions))
+
+    @property
+    def incoming_over(self) -> tuple[int, ...]:
+        """Return the incoming over-strand position at each crossing."""
+        if self._incoming_over is None:
+            self._incoming_over = self._resolve_incoming_over(None)
+        return self._incoming_over
     
     def __repr__(self) -> str:
         """Return a constructor-like representation of the diagram.
@@ -40,7 +80,9 @@ class LinkDiagram:
         str
             The diagram represented as ``LinkDiagram(pd_code)``.
         """
-        return f'LinkDiagram({repr(self._pd_code)})'
+        if self._incoming_over is None:
+            return f'LinkDiagram({list(self._pd_code)!r})'
+        return f'LinkDiagram({list(self._pd_code)!r}, incoming_over={self._incoming_over!r})'
 
     def pipe[**P, R](self, f: Callable[Concatenate[LinkDiagram, P], R], *args: P.args, **kwargs: P.kwargs) -> R:
         """Apply a function to the diagram.
@@ -109,7 +151,11 @@ class LinkDiagram:
         if not isinstance(other, LinkDiagram):
             return False
         try:
-            return self.normalize().crossings == other.normalize().crossings
+            first = self.normalize()
+            second = other.normalize()
+            return (first.crossings, first.incoming_over) == (
+                second.crossings, second.incoming_over
+            )
         except ValueError:
             return False
 
@@ -193,7 +239,8 @@ class LinkDiagram:
 
     def __hash__(self) -> int:
         try:
-            return hash(self.normalize().crossings)
+            normalized = self.normalize()
+            return hash((normalized.crossings, normalized.incoming_over))
         except ValueError:
             return hash(self.crossings)
 
@@ -232,7 +279,7 @@ class LinkDiagram:
             for perm_tuple in product(*(permutations(g) for g in size_groups))
         ]
 
-        best: tuple[Crossing, ...] | None = None
+        best: tuple[tuple[Crossing, int], ...] | None = None
 
         for order in comp_orderings:
             reorder_map: dict[Edge, Edge] = {}
@@ -250,19 +297,22 @@ class LinkDiagram:
                     reorder_map[c[3]],
                 )
                 for c in self._pd_code
-            ])
+            ], incoming_over=self.incoming_over)
 
             shift_ranges = [range(len(comp_edges[i])) for i in order]
             for shift_tuple in product(*shift_ranges):
                 shifted = reordered.shift(*shift_tuple)
-                candidate = tuple(((e1, e2, e3, e4) for e1, e2, e3, e4 in sorted(shifted.crossings)))
+                candidate = tuple(sorted(zip(shifted.crossings, shifted.incoming_over)))
                 if best is None or candidate < best:
                     best = candidate
 
         if best is None:
             raise NotImplementedError
 
-        diagram = LinkDiagram(list(best))
+        diagram = LinkDiagram(
+            [crossing for crossing, _ in best],
+            incoming_over=[position for _, position in best],
+        )
         if not diagram.is_valid():
             raise ValueError('cannot normalize an invalid link diagram.')
         
@@ -325,7 +375,7 @@ class LinkDiagram:
                 mapping[crossing[3]],
             )
             for crossing in self._pd_code
-        ])
+        ], incoming_over=self.incoming_over)
 
     def identical(self, other: LinkDiagram) -> bool:
         """Compare link diagrams including edge labeling (stronger than
@@ -344,9 +394,9 @@ class LinkDiagram:
         """
         if not self.is_valid() or not other.is_valid(): return False
         if len(self._pd_code) != len(other._pd_code): return False
-        return {tuple(crossing) for crossing in self._pd_code} == {
-            tuple(crossing) for crossing in other._pd_code
-        }
+        return sorted(zip(self.crossings, self.incoming_over)) == sorted(
+            zip(other.crossings, other.incoming_over)
+        )
 
     def _calculate_components(self) -> tuple[tuple[Edge, ...], ...] | None:
         """Infer components from the opposite-edge connections in the PD code.
@@ -357,11 +407,8 @@ class LinkDiagram:
             Sorted edge labels grouped by component, or ``None`` if the PD code
             is structurally invalid.
         """
-        if self._pd_code == []:
-            return ()
-
         if not self._pd_code:
-            return None
+            return ()
 
         edge_count = 2 * len(self._pd_code)
         edge_counts = [0] * edge_count
@@ -445,21 +492,19 @@ class LinkDiagram:
         for desired_edges in self.components_edges:
             edge_set = set(desired_edges)
             self_crossings = [
-                v for v in self.crossings if all(e in edge_set for e in v)
+                (crossing, position)
+                for crossing, position in zip(self.crossings, self.incoming_over)
+                if all(edge in edge_set for edge in crossing)
             ]
 
             if not self_crossings:
                 subdiagrams.append(self._UNKNOT)
                 continue
 
-            # Collect every edge that *enters* a self-crossing:
-            # - c[0] is always the incoming under-strand
-            # - For the over-strand (c[1], c[3]), whichever edge satisfies
-            #   _next(edge) == other is the incoming over-strand.
             self_incoming: set[Edge] = set()
-            for c in self_crossings:
+            for c, position in self_crossings:
                 self_incoming.add(c[0])
-                self_incoming.add(c[1] if self._next(c[1]) == c[3] else c[3])
+                self_incoming.add(c[position])
 
             # Start at the edge immediately after an incoming edge (guaranteed exit)
             start = self._next(next(iter(self_incoming)))
@@ -480,9 +525,14 @@ class LinkDiagram:
                     edge_map[c[2]],
                     edge_map[c[3]],
                 )
-                for c in self_crossings
+                for c, _ in self_crossings
             ]
-            subdiagrams.append(LinkDiagram(comp_pd).normalize())
+            subdiagrams.append(
+                LinkDiagram(
+                    comp_pd,
+                    incoming_over=[position for _, position in self_crossings],
+                ).normalize()
+            )
 
         return tuple(subdiagrams)
 
@@ -503,13 +553,13 @@ class LinkDiagram:
         return len(self.components_edges)
 
     @property
-    def pd_code(self) -> PDNotation:
-        """Return the internally stored planar diagram code.
+    def pd_code(self) -> tuple[Crossing, ...]:
+        """Return the read-only planar diagram code.
         
         Returns
         -------
-        PDNotation
-            The planar diagram code..
+        tuple of Crossing
+            The planar diagram code.
         """
         return self._pd_code
 
@@ -569,7 +619,9 @@ class LinkDiagram:
 
         # Keep only crossings where all 4 strands belong to the selected sublink
         kept_crossings = [
-            c for c in self.crossings if all(e in allowed_edges for e in c)
+            (crossing, position)
+            for crossing, position in zip(self.crossings, self.incoming_over)
+            if all(edge in allowed_edges for edge in crossing)
         ]
 
         # Build a fast next-edge lookup across all components
@@ -581,9 +633,9 @@ class LinkDiagram:
 
         # Edges that enter a kept crossing (increment points for new labels)
         kept_incoming: set[Edge] = set()
-        for c in kept_crossings:
+        for c, position in kept_crossings:
             kept_incoming.add(c[0])
-            kept_incoming.add(c[1] if next_edge[c[1]] == c[3] else c[3])
+            kept_incoming.add(c[position])
 
         # Re-index each selected component contiguously (1..m_1, m_1+1..m_2, ...)
         edge_map: dict[Edge, Edge] = {}
@@ -607,10 +659,16 @@ class LinkDiagram:
 
         sub_pd: PDNotation = [
             (edge_map[c[0]], edge_map[c[1]], edge_map[c[2]], edge_map[c[3]])
-            for c in kept_crossings
+            for c, _ in kept_crossings
         ]
 
-        result = LinkDiagram(sub_pd).normalize() if sub_pd else self._EMPTY_LINK
+        result = (
+            LinkDiagram(
+                sub_pd,
+                incoming_over=[position for _, position in kept_crossings],
+            ).normalize()
+            if sub_pd else self._EMPTY_LINK
+        )
         for _ in range(unknot_count):
             result = result + self._UNKNOT
 
@@ -642,7 +700,13 @@ class LinkDiagram:
             Whether every edge occurs twice and the opposite-edge connections
             form contiguous link components.
         """
-        return self._calculate_components() is not None
+        if self._calculate_components() is None:
+            return False
+        try:
+            self._resolve_incoming_over(self._incoming_over)
+        except ValueError:
+            return False
+        return True
 
     def _get_crossings_with_edge(self, edge: Edge) -> list[Crossing]:
         """Get a list of all crossings that are adjacent to a given edge."""
@@ -681,15 +745,19 @@ class LinkDiagram:
 
         This method is meant for adjusting a diagram to be combined with another.
         """
-        return LinkDiagram([tuple(edge + n for edge in crossing) for crossing in self._pd_code])
+        return LinkDiagram(
+            [
+                (a + n, b + n, c + n, d + n)
+                for a, b, c, d in self._pd_code
+            ],
+            incoming_over=self.incoming_over,
+        )
 
     def _index_is_facing(self, crossing_index: int, edge_index: int) -> bool:
         """Returns whether or not the given index represents an edge that is facing its crossing."""
         if edge_index == 0: return True
-        if edge_index == 1:
-            return self._pd_code[crossing_index][3] == self._next(self._pd_code[crossing_index][1])
-        if edge_index == 3:
-            return self._pd_code[crossing_index][1] == self._next(self._pd_code[crossing_index][3])
+        if edge_index in (1, 3):
+            return edge_index == self.incoming_over[crossing_index]
         return False
 
     def _get_forth_index(self, edge: Edge) -> tuple[int, int]:
@@ -701,11 +769,10 @@ class LinkDiagram:
         for crossing_index, crossing in enumerate(self._pd_code):
             if crossing[0] == edge:
                 return crossing_index, 0
-            if crossing[1] == edge and crossing[3] == self._next(edge):
-                return crossing_index, 1
-            if crossing[3] == edge and crossing[1] == self._next(edge):
-                return crossing_index, 3
-        raise NotImplementedError
+            over_position = self.incoming_over[crossing_index]
+            if crossing[over_position] == edge:
+                return crossing_index, over_position
+        raise ValueError(f"edge {edge} has no incoming crossing occurrence.")
 
     def _get_adjacent_faces(self, edge: Edge) -> tuple[list[SignedEdge], list[SignedEdge]]:
         """Get the two faces adjacent to the given edge.

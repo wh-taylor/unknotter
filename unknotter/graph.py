@@ -1,7 +1,8 @@
 from dataclasses import dataclass
+from collections.abc import Sequence
 from typing import TypeAlias
 
-from unknotter.diagram import Edge, LinkDiagram, PDNotation
+from unknotter.diagram import Crossing, Edge, LinkDiagram, PDNotation
 
 _CrossingPosition: TypeAlias = tuple[int, int]
 
@@ -122,6 +123,16 @@ class CombinatorialLinkDiagram:
 
         return pd_code
 
+    def to_diagram(self) -> LinkDiagram:
+        """Reconstruct the PD code and its incoming over-strand positions."""
+        return LinkDiagram(
+            self.to_pd_code(),
+            incoming_over=tuple(
+                1 if crossing.writhe == -1 else 3
+                for crossing in self.vertices
+            ),
+        )
+
 
 def _projection_components(
     vertices: tuple[int, ...],
@@ -181,7 +192,7 @@ def _face_cycles(
 
 
 def _edge_occurrences(
-    pd_code: PDNotation,
+    pd_code: Sequence[Crossing],
 ) -> dict[Edge, list[_CrossingPosition]]:
     """Map each PD edge label to its two crossing positions."""
     occurrences: dict[Edge, list[_CrossingPosition]] = {}
@@ -219,9 +230,10 @@ def _record_endpoint(
 
 
 def _crossing_records(
-    pd_code: PDNotation,
+    pd_code: Sequence[Crossing],
     edges: tuple[Edge, ...],
     successors: dict[Edge, Edge],
+    incoming_over: Sequence[int | None] | None = None,
 ) -> tuple[tuple[GraphCrossing, ...], dict[Edge, dict[str, int]]]:
     """Compile crossing writhe, principal edges, and directed endpoints."""
     # A two-edge component has the same successor in both directions. Resolve
@@ -233,6 +245,8 @@ def _crossing_records(
         constraints[first].append((second, parity))
         constraints[second].append((first, parity))
 
+    if incoming_over is not None and len(incoming_over) != len(pd_code):
+        raise ValueError("incoming_over must contain one position per crossing.")
     for vertex, (under_in, over_first, under_out, over_second) in enumerate(pd_code):
         if successors[under_in] != under_out:
             raise ValueError(
@@ -248,6 +262,11 @@ def _crossing_records(
             )
         if forward != backward:
             constrain(vertex, fixed, 0 if forward else 1)
+        if incoming_over is not None and incoming_over[vertex] is not None:
+            position = incoming_over[vertex]
+            if type(position) is not int or position not in (1, 3):
+                raise ValueError("incoming over-strand positions must be 1 or 3.")
+            constrain(vertex, fixed, 0 if position == 1 else 1)
 
     for first, second in _edge_occurrences(pd_code).values():
         first_vertex, first_position = first
@@ -259,23 +278,22 @@ def _crossing_records(
         constrain(first_variable, second_variable, 1 ^ first_head ^ second_head)
 
     orientations: list[int | None] = [None] * (fixed + 1)
-    orientations[fixed] = 0
-    stack = [fixed]
-    while stack:
-        current = stack.pop()
-        current_orientation = orientations[current]
-        assert current_orientation is not None
-        for neighbor, parity in constraints[current]:
-            expected = current_orientation ^ parity
-            if orientations[neighbor] is None:
-                orientations[neighbor] = expected
-                stack.append(neighbor)
-            elif orientations[neighbor] != expected:
-                raise ValueError("PD edge endpoints have inconsistent orientations.")
-    if any(orientation is None for orientation in orientations):
-        raise ValueError(
-            "PD code does not determine the orientation of every component."
-        )
+    for start in (fixed, *range(fixed)):
+        if orientations[start] is not None:
+            continue
+        orientations[start] = 0
+        stack = [start]
+        while stack:
+            current = stack.pop()
+            current_orientation = orientations[current]
+            assert current_orientation is not None
+            for neighbor, parity in constraints[current]:
+                expected = current_orientation ^ parity
+                if orientations[neighbor] is None:
+                    orientations[neighbor] = expected
+                    stack.append(neighbor)
+                elif orientations[neighbor] != expected:
+                    raise ValueError("PD edge endpoints have inconsistent orientations.")
 
     endpoint_roles: dict[Edge, dict[str, int]] = {edge: {} for edge in edges}
     crossings: list[GraphCrossing] = []
@@ -407,8 +425,8 @@ def to_graph(diagram: LinkDiagram) -> CombinatorialLinkDiagram:
     TypeError
         If ``diagram`` is not a ``LinkDiagram``.
     ValueError
-        If the diagram is invalid, an orientation is ambiguous, or its
-        crossing rotations are not spherical planar.
+        If the diagram is invalid or its crossing rotations are not spherical
+        planar.
     """
     if not isinstance(diagram, LinkDiagram):
         raise TypeError("diagram must be a LinkDiagram.")
@@ -423,6 +441,7 @@ def to_graph(diagram: LinkDiagram) -> CombinatorialLinkDiagram:
         pd_code,
         edge_labels,
         successors,
+        diagram.incoming_over,
     )
     edges = _graph_edges(edge_labels, crossings, endpoint_roles, successors)
     faces = _face_cycles(edge_occurrences)
