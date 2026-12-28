@@ -32,6 +32,7 @@ labels:
 | Move | Function | Arguments |
 | --- | --- | --- |
 | Type I insertion | `left_positive_twist`, `left_negative_twist`, `right_positive_twist`, `right_negative_twist` | One edge |
+| Type I insertion on a circle | `twist_crossingless` | Component index and twist `MoveKind` |
 | Type I removal | `untwist` | An edge that occurs twice at a twist crossing |
 | Type II insertion | `poke` | `under_edge`, then `over_edge` |
 | Type II removal | `unpoke` | Two edges identifying the crossing pair |
@@ -53,6 +54,17 @@ poke between edges in separate projection components is supported by the
 library's exterior-face convention; within one projection component, they
 must border a common face. If a move cannot be applied, the operation raises
 `ReidemeisterError`.
+
+Crossingless circles have no edge labels. To add a twist, select one by its
+zero-based component index:
+
+```python
+twisted = ut.twist_crossingless(ut.UNKNOT, 0, ut.MoveKind.LEFT_POSITIVE_TWIST)
+assert ut.untwist(twisted, 1) == ut.UNKNOT
+```
+
+Untwisting the last crossing of a component produces a crossingless circle.
+Edge-based `poke` and `join` cannot select a crossingless circle directly.
 
 `untwist`, `unpoke`, and `slide` likewise require a compatible local pattern.
 An edge number alone does not guarantee that a removal or slide is possible.
@@ -104,7 +116,8 @@ for move, next_diagram in ut.transitions(trefoil):
     assert next_diagram.is_valid()
 ```
 
-A `Move` stores its kind and ordered edge arguments. Poke, unpoke, and slide
+A `Move` stores its kind and ordered edge arguments. For a crossingless twist,
+use `Move(kind, (), component_index=index)` instead. Poke, unpoke, and slide
 require two, two, and three distinct edge labels respectively. For example:
 
 ```python
@@ -132,14 +145,16 @@ walk = ut.randomeister(ut.knot(3, 1), moves=5, beta=1, rng=random.Random(seed))
 `apply_random_move` chooses among nonempty move categories with weights
 `exp(-beta)`, `exp(beta)`, `exp(-2*beta)`, `exp(2*beta)`, and `1` for
 twists, untwists, pokes, unpokes, and slides. It then chooses uniformly among
-candidates in the selected category; a twist also chooses uniformly among its
-four variants. Individual moves are therefore not uniformly sampled. Errors
+candidates in the selected category; twist candidates include crossingless
+components, and a twist also chooses uniformly among its four variants.
+Individual moves are therefore not uniformly sampled. Errors
 from a selected move are propagated rather than retried. No uniform or
 stationary distribution over diagrams is guaranteed.
 
-Record the seed, `beta`, input PD code and `incoming_over`, Python version,
-and exact library commit, including any uncommitted changes. A seed alone does
-not guarantee identical results across library or Python versions.
+Record the seed, `beta`, input PD code, `incoming_over`,
+`crossingless_components`, Python version, and exact library commit, including
+any uncommitted changes. A seed alone does not guarantee identical results
+across library or Python versions.
 
 ## Combine diagrams
 

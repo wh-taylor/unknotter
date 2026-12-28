@@ -60,6 +60,22 @@ def test_connected_sum_rejects_link_diagrams():
         connected_sum(HOPF_LINK, TREFOIL)
 
 
+def test_crossingless_unknot_is_connected_sum_identity():
+    assert connected_sum(UNKNOT, TREFOIL).identical(TREFOIL)
+    assert connected_sum(TREFOIL, UNKNOT).identical(TREFOIL)
+    assert connected_sum(UNKNOT, UNKNOT) == UNKNOT
+
+
+def test_operations_preserve_crossingless_components():
+    diagram = disjoint_union(HOPF_LINK, UNLINK)
+
+    assert reflect(diagram).crossingless_components == 2
+    assert reverse(diagram).crossingless_components == 2
+    assert join(diagram, TREFOIL, 1, 1).crossingless_components == 2
+    assert diagram.sublink(2, 3) == UNLINK
+    assert HOPF_LINK.sublink(0) == UNKNOT
+
+
 def test_join_rejects_edges_outside_their_diagrams():
     with pytest.raises(ValueError, match="self_edge"):
         join(TREFOIL, FIGURE_EIGHT, 0, 1)

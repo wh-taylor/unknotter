@@ -74,6 +74,7 @@ from .reidemeister import (
     right_positive_twist,
     slide,
     transitions,
+    twist_crossingless,
     unknot_solver,
     unpoke,
     untwist,

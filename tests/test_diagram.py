@@ -78,6 +78,46 @@ def test_missing_incoming_edge_reports_value_error():
         LinkDiagram([(1, 2, 2, 1)])._get_forth_index(3)
 
 
+@pytest.mark.parametrize("count", [-1, 1.5, True, "1"])
+def test_crossingless_component_count_must_be_nonnegative_integer(count):
+    with pytest.raises(ValueError, match="crossingless_components"):
+        LinkDiagram([], crossingless_components=count)
+
+
+def test_crossingless_components_are_distinct_from_empty_link():
+    empty = LinkDiagram([])
+    circle = LinkDiagram([], crossingless_components=1)
+    unlink = LinkDiagram([], crossingless_components=2)
+
+    assert circle == UNKNOT and circle != empty and circle != unlink
+    assert len({empty, circle, unlink}) == 3
+    assert circle.is_valid() and circle.n_components == 1
+    assert circle.components_edges == ((),)
+    assert circle.components == (UNKNOT,)
+    assert bool(circle) and not bool(empty)
+    assert eval(repr(circle), {"LinkDiagram": LinkDiagram}).identical(circle)
+    with pytest.raises(AttributeError):
+        circle.crossingless_components = 2
+
+
+def test_crossingless_components_survive_sublinks_shifts_and_normalization():
+    diagram = LinkDiagram(
+        TREFOIL.pd_code, incoming_over=TREFOIL.incoming_over, crossingless_components=2
+    )
+
+    assert diagram.components_edges[-2:] == ((), ())
+    assert diagram.n_components == 3
+    assert diagram.components == (TREFOIL, UNKNOT, UNKNOT)
+    assert diagram.sublink(0) == TREFOIL
+    assert diagram.sublink(1) == UNKNOT
+    assert diagram.sublink(1, 2) == UNLINK
+    assert diagram.sublink(0, 2) == disjoint_union(TREFOIL, UNKNOT)
+    assert diagram.shift(1).crossingless_components == 2
+    assert diagram.normalize().crossingless_components == 2
+    assert diagram == diagram.shift(1)
+    assert hash(diagram) == hash(diagram.shift(1))
+
+
 def test_oriented_diagram_equality_survives_relabeling_and_row_order():
     crossings = [(5, 1, 6, 2), (6, 1, 3, 2), (3, 5, 4, 4)]
     first = LinkDiagram(crossings, incoming_over=(1, 3, 3))

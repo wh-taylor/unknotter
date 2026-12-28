@@ -67,6 +67,8 @@ class CombinatorialLinkDiagram:
         Cycles of S, grouped by oriented link component.
     projection_components : tuple of tuple of int
         Connected components of the underlying crossing graph.
+    crossingless_components : int
+        Number of circle components absent from the crossing graph.
     """
 
     vertices: tuple[GraphCrossing, ...]
@@ -74,6 +76,7 @@ class CombinatorialLinkDiagram:
     face_cycles: tuple[tuple[_CrossingPosition, ...], ...]
     link_components: tuple[tuple[Edge, ...], ...]
     projection_components: tuple[tuple[int, ...], ...]
+    crossingless_components: int = 0
 
     @property
     def n_crossings(self) -> int:
@@ -87,11 +90,11 @@ class CombinatorialLinkDiagram:
 
     @property
     def n_link_components(self) -> int:
-        """Return the number of cycles of the strand-successor permutation."""
-        return len(self.link_components)
+        """Return the number of link components, including crossingless circles."""
+        return len(self.link_components) + self.crossingless_components
 
     def to_pd_code(self) -> PDNotation:
-        """Reconstruct the original PD code, including its edge labels.
+        """Reconstruct PD rows; crossingless circles and orientation are omitted.
 
         Returns
         -------
@@ -124,13 +127,14 @@ class CombinatorialLinkDiagram:
         return pd_code
 
     def to_diagram(self) -> LinkDiagram:
-        """Reconstruct the PD code and its incoming over-strand positions."""
+        """Reconstruct the PD code, orientations and crossingless components."""
         return LinkDiagram(
             self.to_pd_code(),
             incoming_over=tuple(
                 1 if crossing.writhe == -1 else 3
                 for crossing in self.vertices
             ),
+            crossingless_components=self.crossingless_components,
         )
 
 
@@ -208,7 +212,7 @@ def _strand_successors(
     diagram: LinkDiagram,
 ) -> tuple[tuple[tuple[Edge, ...], ...], dict[Edge, Edge]]:
     """Get oriented component cycles and the successor map S."""
-    link_components = tuple(tuple(component) for component in diagram.components_edges)
+    link_components = tuple(component for component in diagram.components_edges if component)
     successors = {
         edge: component[(index + 1) % len(component)]
         for component in link_components
@@ -457,4 +461,5 @@ def to_graph(diagram: LinkDiagram) -> CombinatorialLinkDiagram:
         face_cycles=faces,
         link_components=link_components,
         projection_components=projection_components,
+        crossingless_components=diagram.crossingless_components,
     )

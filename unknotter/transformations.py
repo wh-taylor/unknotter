@@ -24,6 +24,7 @@ def reverse(self: LinkDiagram) -> LinkDiagram:
             for a, b, c, d in self.crossings
         ],
         incoming_over=self.incoming_over,
+        crossingless_components=self.crossingless_components,
     )
 
 
@@ -43,6 +44,7 @@ def reflect(self: LinkDiagram) -> LinkDiagram:
     return LinkDiagram(
         [(a, d, c, b) for (a, b, c, d) in self.crossings],
         incoming_over=[4 - position for position in self.incoming_over],
+        crossingless_components=self.crossingless_components,
     )
 
 def disjoint_union(self: LinkDiagram, *others: LinkDiagram) -> LinkDiagram:
@@ -95,6 +97,7 @@ def _disjoint_union(self: LinkDiagram, other: LinkDiagram) -> LinkDiagram:
     return LinkDiagram(
         self.pd_code + other_shifted.pd_code,
         incoming_over=self.incoming_over + other.incoming_over,
+        crossingless_components=self.crossingless_components + other.crossingless_components,
     )
 
 
@@ -166,6 +169,7 @@ def _build_joined_candidate(
     self_head: tuple[int, int],
     other_head: tuple[int, int],
     incoming_over: tuple[int, ...],
+    crossingless_components: int,
 ) -> LinkDiagram | None:
     """Build and validate a candidate diagram formed by splicing edge cycles.
 
@@ -234,7 +238,10 @@ def _build_joined_candidate(
         )
         for a, b, c, d in crossings
     ]
-    joined = LinkDiagram(joined_code, incoming_over=incoming_over)
+    joined = LinkDiagram(
+        joined_code, incoming_over=incoming_over,
+        crossingless_components=crossingless_components,
+    )
     if not joined.is_valid():
         return None
     try:
@@ -292,6 +299,10 @@ def _connected_sum(self: LinkDiagram, other: LinkDiagram) -> LinkDiagram:
         raise ValueError("cannot combine invalid diagrams.")
     if self.n_components != 1 or other.n_components != 1:
         raise ValueError("connected_sum requires knot diagrams.")
+    if self.crossingless_components:
+        return other
+    if other.crossingless_components:
+        return self
 
     return join(self, other, self.components_edges[0][0], other.components_edges[0][0])
 
@@ -351,6 +362,7 @@ def join(self: LinkDiagram, other: LinkDiagram, self_edge: Edge, other_edge: Edg
                 self_head,
                 other_head,
                 self.incoming_over + other.incoming_over,
+                self.crossingless_components + other.crossingless_components,
             )
             if joined is not None:
                 return joined

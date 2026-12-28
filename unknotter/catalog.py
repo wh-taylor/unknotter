@@ -24,17 +24,23 @@ def _raw_pd_to_pd(raw_pd: str) -> PDNotation:
     Returns
     -------
     PDNotation
-        The parsed list of four-edge crossings. An empty input represents the
-        unknot and produces an empty list.
+        The parsed list of four-edge crossings. An empty input produces an
+        empty list without specifying the number of crossingless components.
     """
     str_ns = raw_pd.replace("[", "").replace("]", "").strip().split(";")
     if str_ns == [""]:
-        return []  # Handle the unknot (no crossings)
+        return []
     ns = list(map(int, str_ns))
     pd_code = []
     for i in range(int(len(ns) / 4)):
         pd_code.append((ns[4 * i], ns[4 * i + 1], ns[4 * i + 2], ns[4 * i + 3]))
     return pd_code
+
+
+def _catalog_diagram(name: str, raw_pd: str) -> LinkDiagram:
+    if name == "0_1":
+        return LinkDiagram([], crossingless_components=1)
+    return LinkDiagram(_raw_pd_to_pd(raw_pd))
 
 
 def knot(crossings: int, index: int, alt_status: str = "") -> LinkDiagram:
@@ -77,7 +83,7 @@ def knot(crossings: int, index: int, alt_status: str = "") -> LinkDiagram:
     except KeyError:
         raise KeyError(f"knot {name} does not exist.")
 
-    return LinkDiagram(_raw_pd_to_pd(raw_pd))
+    return _catalog_diagram(name, raw_pd)
 
 
 def _relabel_oriented_pd_code(pd_code: PDNotation) -> PDNotation:
@@ -164,7 +170,7 @@ def _generate_torus_link_diagram(p: int, q: int) -> LinkDiagram:
         A diagram with ``gcd(p, q)`` components.
     """
     if p == 1 or q == 1:
-        return LinkDiagram([(1, 2, 2, 1)])
+        return LinkDiagram([], crossingless_components=1)
 
     strand_count = min(p, q)
     repetitions = max(p, q)
@@ -247,7 +253,10 @@ def torus_knot(p: int, q: int) -> LinkDiagram:
 
 
 # Generator of all prime knot diagrams in the catalog.
-PRIME_KNOTS = ((name, LinkDiagram(_raw_pd_to_pd(value))) for name, value in _knot_catalog.items())
+PRIME_KNOTS = (
+    (name, _catalog_diagram(name, value))
+    for name, value in _knot_catalog.items()
+)
 
 
 def first_n_knots(n: int) -> list[tuple[str, LinkDiagram]]:
@@ -269,7 +278,7 @@ def first_n_knots(n: int) -> list[tuple[str, LinkDiagram]]:
         If ``n`` is negative.
     """
     return [
-        (name, LinkDiagram(_raw_pd_to_pd(value)))
+        (name, _catalog_diagram(name, value))
         for name, value in islice(_knot_catalog.items(), n)
     ]
 
@@ -278,7 +287,7 @@ def first_n_knots(n: int) -> list[tuple[str, LinkDiagram]]:
 
 # Unknots
 
-UNKNOT = LinkDiagram([(1, 1, 2, 2)])
+UNKNOT = LinkDiagram([], crossingless_components=1)
 
 # https://en.m.wikipedia.org/wiki/File:Thistlethwaite_unknot.svg
 THISTLETHWAITE_UNKNOT = LinkDiagram(
@@ -411,7 +420,7 @@ COMPOSITE_7 = LinkDiagram([(10, 13, 11, 14), (12, 1, 13, 2), (14, 11, 1, 12), (9
 EMPTY_LINK = LinkDiagram([])
 
 # https://en.wikipedia.org/wiki/Unlink
-UNLINK = LinkDiagram([(1, 1, 2, 2), (3, 3, 4, 4)])
+UNLINK = LinkDiagram([], crossingless_components=2)
 
 # https://en.wikipedia.org/wiki/Hopf_link
 HOPF_LINK = LinkDiagram([(1, 3, 2, 4), (4, 2, 3, 1)])

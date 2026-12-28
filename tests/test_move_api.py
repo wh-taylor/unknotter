@@ -81,3 +81,62 @@ def test_random_move_propagates_unexpected_not_implemented_error(monkeypatch):
     monkeypatch.setattr(reidemeister, "left_positive_twist", unsupported_move)
     with pytest.raises(NotImplementedError, match="unexpected failure"):
         apply_random_move(TREFOIL, beta=1, rng=FirstChoice())
+
+
+@pytest.mark.parametrize(
+    "kind, expected_writhe",
+    [
+        (MoveKind.LEFT_POSITIVE_TWIST, 1),
+        (MoveKind.LEFT_NEGATIVE_TWIST, -1),
+        (MoveKind.RIGHT_POSITIVE_TWIST, 1),
+        (MoveKind.RIGHT_NEGATIVE_TWIST, -1),
+    ],
+)
+def test_crossingless_component_twist_and_inverse(kind, expected_writhe):
+    diagram = disjoint_union(TREFOIL, UNLINK)
+    move = Move(kind, (), component_index=1)
+
+    assert move in get_moves(diagram)
+    result = apply_move(diagram, move)
+    assert result.n_components == diagram.n_components
+    assert result.crossingless_components == 1
+    assert get_writhe(result) == get_writhe(diagram) + expected_writhe
+    assert jones(result) == jones(diagram)
+    assert to_graph(result).to_diagram().identical(result)
+    for edge in (7, 8):
+        assert untwist(result, edge) == diagram
+
+
+def test_crossingless_component_move_validates_target():
+    with pytest.raises(ValueError, match="crossingless"):
+        twist_crossingless(TREFOIL, 0, MoveKind.LEFT_POSITIVE_TWIST)
+    with pytest.raises(ValueError, match="identify a component"):
+        twist_crossingless(UNKNOT, 1, MoveKind.LEFT_POSITIVE_TWIST)
+    with pytest.raises(ValueError, match="twist MoveKind"):
+        twist_crossingless(UNKNOT, 0, MoveKind.POKE)
+    with pytest.raises(ValueError, match="requires a twist"):
+        Move(MoveKind.POKE, (), component_index=0)
+
+
+def test_all_moves_preserve_crossingless_components_and_link_invariants():
+    diagram = disjoint_union(TREFOIL, UNKNOT)
+    for move in get_moves(diagram):
+        result = apply_move(diagram, move)
+        assert result.is_valid(), move
+        assert result.n_components == diagram.n_components
+        assert to_graph(result).to_diagram().identical(result)
+        assert jones(result) == jones(diagram)
+
+
+def test_random_walk_can_start_at_crossingless_unknot():
+    walk = randomeister(UNKNOT, 6, beta=0.5, rng=random.Random(3))
+
+    assert len(walk) == 7
+    assert walk[1].n_crossings == 1
+    assert all(diagram.is_valid() and diagram.n_components == 1 for diagram in walk)
+    assert all(jones(diagram) == Polynomial({0: 1}) for diagram in walk)
+
+
+def test_random_move_reports_empty_move_set():
+    with pytest.raises(ValueError, match="no moves are available"):
+        apply_random_move(EMPTY_LINK, beta=1)

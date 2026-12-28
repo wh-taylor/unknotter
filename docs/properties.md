@@ -41,6 +41,10 @@ so the number of states grows exponentially with the crossing count. It is
 most suitable for small and moderate diagrams rather than large-scale
 computation.
 
+The crossingless unknot has bracket `1`. Every additional disjoint
+crossingless circle multiplies the bracket by `-A² - A⁻²`; the empty link
+continues to raise `ValueError`.
+
 For a rough local benchmark, the following measures the median of three runs
 on positive `T(2, n)` knots:
 
@@ -73,6 +77,7 @@ component:
 - The result has one sequence per component.
 - Component order follows `LinkDiagram.components`; traversal begins from a
   component's incoming occurrence of its smallest edge label.
+- A crossingless component has an empty sequence.
 
 ```python
 trefoil = ut.knot(3, 1)
@@ -97,7 +102,8 @@ dt = ut.dt_notation(ut.knot(3, 1))
 assert dt == [4, 6, 2]
 ```
 
-The function raises `ValueError` for a multi-component diagram or when the
+The crossingless unknot has empty DT notation (`[]`). The function raises
+`ValueError` for a multi-component diagram or when the
 encounters do not have the odd/even pairing required by classical DT
 notation. Use `gauss_code()` for links with multiple components.
 
@@ -112,9 +118,9 @@ print(text)
 ```
 
 This is a compact representation for display or storage. It omits
-`incoming_over` and may therefore lose orientation information. It is not a
-canonical form, and Unknotter does not currently expose a parser for this
-string format.
+`incoming_over` and `crossingless_components` and may therefore lose
+orientation or component information. It is not a canonical form, and
+Unknotter does not currently expose a parser for this string format.
 
 ## Related pages
 

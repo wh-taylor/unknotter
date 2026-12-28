@@ -79,23 +79,26 @@ def test_slides_preserve_components_using_single_crossing_unknots():
         assert jones(result) == jones(diagram)
 
 
-def test_infinity_unknots_have_no_untwistables():
+def test_infinity_unknots_can_be_untwisted_to_a_crossingless_circle():
     for pd_code in (
         [(1, 2, 2, 1)],
         [(2, 2, 1, 1)],
         [(1, 1, 2, 2)],
     ):
-        assert get_untwistables(LinkDiagram(pd_code)) == []
+        diagram = LinkDiagram(pd_code)
+        assert get_untwistables(diagram)
+        for edge in get_untwistables(diagram):
+            assert untwist(diagram, edge) == UNKNOT
 
 
-def test_one_crossing_unknot_untwist_is_a_no_op():
+def test_one_crossing_unknot_untwist_removes_its_crossing():
     unknot = LinkDiagram([(1, 2, 2, 1)])
 
     for edge in (1, 2):
         simplified = untwist(unknot, edge)
         assert simplified.is_valid()
         assert simplified.n_components == 1
-        assert len(simplified.pd_code) == 1
+        assert simplified == UNKNOT
 
 
 @pytest.mark.parametrize("positions", [(1, 3, 3), (3, 1, 3)])
@@ -141,6 +144,7 @@ def test_unpoke_restores_valid_crossingless_components(positions, with_remaining
 
     assert result.is_valid()
     assert result.n_components == diagram.n_components
+    assert result.crossingless_components == 2
     assert to_graph(result).to_diagram().identical(result)
     assert jones(result) == jones(diagram)
 

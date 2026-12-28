@@ -38,6 +38,7 @@ positions determine the directed graph.
 | Derived | `face_cycles` | Boundary walks traced from the PD crossing rotations. |
 | Derived | `link_components` | Cycles of the strand-successor permutation, as edge labels. |
 | Derived | `projection_components` | Connected components of the underlying crossing graph, as crossing indices. |
+| Additional | `crossingless_components` | Number of circle components absent from the crossing graph. |
 
 `GraphCrossing.index` is the zero-based crossing index in the source PD row
 order. `GraphEdge.label` is the original one-based PD edge label.
@@ -49,6 +50,10 @@ Each `face_cycles` item is a tuple of `(crossing_index, crossing_position)`
 pairs. Both values are zero-based; crossing positions range from 0 to 3.
 These cycles are boundary walks derived from the crossing rotations, not a
 canonical list of geometric regions.
+
+Crossingless circles do not appear in `vertices`, `edges`, `link_components`,
+`projection_components`, or `face_cycles`; their count is stored separately.
+`n_link_components` includes them. No nesting is recorded.
 
 ## Round-trip to PD notation
 
@@ -63,10 +68,10 @@ assert tuple(graph.to_pd_code()) == diagram.pd_code
 assert graph.to_diagram().identical(diagram)
 ```
 
-`to_pd_code()` returns a list of four-entry rows, which alone may not preserve
-an ambiguous orientation. `to_diagram()` preserves both the PD code and its
-incoming over-strand positions. Neither method canonicalizes diagrams up to
-relabeling or knot equivalence.
+`to_pd_code()` returns a list of four-entry rows, which omits crossingless
+circles and may not preserve an ambiguous orientation. `to_diagram()` preserves
+the PD code, incoming over-strand positions, and crossingless count. Neither
+method canonicalizes diagrams up to relabeling or knot equivalence.
 
 ## Spherical planarity and disconnected projections
 
@@ -78,10 +83,10 @@ connected projection component to satisfy the spherical Euler equation
 V_i - E_i + F_i = 2
 ```
 
-Here, `F_i` counts the face-boundary cycles assigned to projection component
-`i`. Summing the component equations gives `V - E + F = 2c`, with `c` the
-number of connected projection components. The right-hand side depends on
-the number of projection components; it is not the number of cycles.
+Here, `F_i` counts the face-boundary cycles assigned to a component of the
+crossing graph; crossingless circles are excluded. Summing the component
+equations gives `V - E + F = 2c`, with `c` the number of connected components
+of the crossing graph. The right-hand side is not the number of cycles.
 
 For disconnected projections, boundary cycles are computed componentwise.
 PD codes do not encode how disconnected components are nested in the plane,

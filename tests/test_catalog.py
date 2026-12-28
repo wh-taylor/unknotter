@@ -49,8 +49,15 @@ def test_torus_knot_generates_standard_knot_diagrams():
 
 
 def test_torus_knot_generates_the_unknot_when_parameter_is_one():
-    assert torus_knot(1, 5).n_components == 1
-    assert torus_knot(5, 1).n_components == 1
+    assert torus_knot(1, 5) == UNKNOT
+    assert torus_knot(5, 1) == UNKNOT
+
+
+def test_catalog_unknot_is_crossingless():
+    assert knot(0, 1) == UNKNOT
+    assert first_n_knots(1)[0][1] == UNKNOT
+    assert UNKNOT.pd_code == ()
+    assert UNKNOT.crossingless_components == 1
 
 
 def test_torus_link_generates_multiple_components_when_parameters_are_not_coprime():

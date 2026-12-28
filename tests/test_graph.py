@@ -96,10 +96,9 @@ def test_to_graph_checks_face_cycles_componentwise_for_split_projection():
 @pytest.mark.parametrize(
     "diagram",
     [
-        UNKNOT,
-        reflect(UNKNOT),
-        disjoint_union(UNKNOT, UNKNOT),
-        disjoint_union(UNKNOT, reflect(UNKNOT)),
+        LinkDiagram([(1, 1, 2, 2)]),
+        LinkDiagram([(1, 2, 2, 1)]),
+        disjoint_union(LinkDiagram([(1, 1, 2, 2)]), UNKNOT),
         torus_link(2, 2),
     ],
 )
@@ -113,9 +112,9 @@ def test_to_graph_orients_two_edge_components(diagram):
 @pytest.mark.parametrize(
     "diagram, expected_writhe, expected_components",
     [
-        (UNKNOT, 1, 1),
-        (reflect(UNKNOT), -1, 1),
-        (disjoint_union(UNKNOT, reflect(UNKNOT)), 0, 2),
+        (LinkDiagram([(1, 1, 2, 2)]), 1, 1),
+        (LinkDiagram([(1, 2, 2, 1)]), -1, 1),
+        (disjoint_union(LinkDiagram([(1, 1, 2, 2)]), LinkDiagram([(1, 2, 2, 1)])), 0, 2),
         (knot(3, 1), -3, 1),
         (knot(4, 1), 0, 1),
         (torus_link(2, 2), -2, 2),
@@ -162,6 +161,21 @@ def test_ambiguous_orientations_reverse_directed_edges():
         assert second_edges[label] == first_edges[label][::-1]
     for label in (3, 4):
         assert second_edges[label] == first_edges[label]
+
+
+@pytest.mark.parametrize("base", [EMPTY_LINK, TREFOIL])
+@pytest.mark.parametrize("count", [0, 1, 3])
+def test_graph_round_trip_preserves_crossingless_components(base, count):
+    diagram = LinkDiagram(
+        base.pd_code, incoming_over=base.incoming_over, crossingless_components=count
+    )
+    graph = to_graph(diagram)
+
+    assert graph.crossingless_components == count
+    assert graph.n_link_components == diagram.n_components
+    assert graph.to_diagram().identical(diagram)
+    assert len(graph.vertices) == base.n_crossings
+    assert tuple(graph.to_pd_code()) == diagram.pd_code
 
 
 def test_to_graph_rejects_non_spherical_crossing_rotations():

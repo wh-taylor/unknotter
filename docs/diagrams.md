@@ -1,8 +1,8 @@
 # Diagrams and Construction
 
 The central object in Unknotter is `LinkDiagram`. It stores an oriented
-diagram as planar-diagram (PD) crossing tuples and incoming over-strand
-positions. Use this page when
+diagram as planar-diagram (PD) crossing tuples, incoming over-strand positions,
+and a count of crossingless components. Use this page when
 you need to understand the edge-label conventions, build diagrams, or decide
 whether an input is structurally valid.
 
@@ -39,6 +39,26 @@ assert hopf.n_components == 2
 The constructor copies the supplied code without validating its structure.
 This lets you construct a candidate PD code and then check it explicitly.
 
+## Crossingless components
+
+PD crossings cannot encode a circle with no crossings. Use the read-only
+`crossingless_components` count for those components:
+
+```python
+empty = ut.LinkDiagram([])
+unknot = ut.LinkDiagram([], crossingless_components=1)
+unlink = ut.LinkDiagram([], crossingless_components=2)
+
+assert empty.n_components == 0
+assert unknot == ut.UNKNOT == ut.knot(0, 1)
+assert unlink.n_components == 2
+```
+
+The count must be a nonnegative integer and defaults to zero. It records
+neither nesting nor a marked direction for the circles. In `components_edges`,
+each crossingless component is an empty tuple, placed after components with
+crossings; component indices in `sublink()` use this order.
+
 ## Incoming over-strands
 
 `incoming_over` records the zero-based position (`1` or `3`) of the incoming
@@ -68,7 +88,7 @@ on crossing order.
 
 `is_valid()` verifies the structural rules that `LinkDiagram` uses:
 
-- An empty PD code represents the empty link; nonempty components have crossings.
+- An empty PD code with no crossingless components represents the empty link.
 - Every crossing has four integer edge labels in the expected range.
 - Every edge label occurs exactly twice.
 - Opposite crossing positions form contiguous oriented edge cycles.
@@ -92,9 +112,9 @@ if not hopf.is_valid():
     raise ValueError("the supplied PD code is structurally invalid")
 ```
 
-Components are groups of labels, not a canonical diagram traversal or a
-crossing ordering. For the traversal convention used by the Gauss-code
-encoder, see [Properties and notation](properties.md#gauss-code).
+`components_edges` groups labels but does not define a canonical crossing
+ordering. For the traversal convention used by the Gauss-code encoder, see
+[Properties and notation](properties.md#gauss-code).
 
 ## Look up catalog knots
 
@@ -149,8 +169,9 @@ if custom.is_valid():
     print(custom.components)
 ```
 
-`pd_code` and `incoming_over` are read-only tuples. To change either, construct
-a new `LinkDiagram`; mutable inputs are copied.
+`pd_code` and `incoming_over` are read-only tuples, and
+`crossingless_components` is read-only. To change them, construct a new
+`LinkDiagram`; mutable inputs are copied.
 Unknotter operations generally return new diagram objects rather than
 modifying the input; see [Diagram operations](operations.md).
 
@@ -163,10 +184,10 @@ text = ut.get_plaintext_code(custom)
 print(text)  # [[1;4;2;3];[3;2;4;1]]
 ```
 
-This format contains only the four-entry PD rows, not `incoming_over`, so it
-can lose orientation information. The library does not currently provide a
-matching parser for it. To reconstruct a diagram without losing orientation,
-store both `pd_code` and `incoming_over`.
+This format contains only the four-entry PD rows, so it can lose orientations
+and crossingless components. The library does not currently provide a matching
+parser. For a lossless reconstruction, store `pd_code`, `incoming_over`, and
+`crossingless_components`.
 
 ## Diagram equality
 
@@ -177,7 +198,8 @@ edge-label shifts through the diagram's `shift()` operation.
 `diagram_a.identical(diagram_b)` functions similarly, but it also considers
 how edges are labeled internally, and so it is stronger than usual equivalence.
 It is worth noting that these comparisons do not test whether arbitrary diagrams
-represent the same knot or link.
+represent the same knot or link. Neither comparison records the nesting of
+crossingless or disconnected components.
 
 ## Related pages
 

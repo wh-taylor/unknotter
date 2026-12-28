@@ -42,6 +42,16 @@ def test_dt_notation_rejects_multi_component_diagrams():
         dt_notation(HOPF_LINK)
 
 
+def test_notation_includes_crossingless_components():
+    assert gauss_code(UNKNOT) == [[]]
+    assert dt_notation(UNKNOT) == []
+    assert gauss_code(disjoint_union(TREFOIL, UNLINK)) == [
+        [2, -1, 3, -2, 1, -3], [], []
+    ]
+    with pytest.raises(ValueError, match="single-component"):
+        dt_notation(UNLINK)
+
+
 @pytest.mark.parametrize("notation", [gauss_code, dt_notation])
 def test_notation_rejects_invalid_diagrams(notation):
     with pytest.raises(ValueError, match="invalid diagram"):

@@ -88,6 +88,8 @@ planarity; `to_graph()` performs the planarity check. `pd_code` and
 `incoming_over` are read-only tuples. Pass `incoming_over` explicitly to
 preserve a particular orientation when the PD rows alone are ambiguous; see
 [diagrams and construction](docs/diagrams.md#incoming-over-strands).
+Crossingless circles are recorded separately using the read-only
+`crossingless_components` count; `ut.UNKNOT` is one crossingless circle.
 
 ### Reidemeister Moves & Diagram Operations
 
@@ -127,7 +129,7 @@ connected = ut.connected_sum(trefoil, figure_eight)
 one-based PD row indices; positive entries denote overcrossings and negative
 entries denote undercrossings. Components follow `LinkDiagram.components`
 order; each traversal starts at the incoming occurrence of that component's
-smallest edge label.
+smallest edge label. Crossingless components have empty sequences.
 
 `dt_notation()` returns classical Dowker-Thistlethwaite notation for a
 single-component diagram and raises `ValueError` for links. It records the
@@ -179,7 +181,7 @@ assert graph.to_diagram().identical(hopf)
 
 ### Using `to_graph` with Graph Neural Networks
 
-`unknotter` intentionally avoids ML dependencies (`torch`, `torch_geometric`, `dgl`). A downstream adapter can lift `CombinatorialLinkDiagram` into a model-specific graph representation without changing the framework-neutral core. `face_cycles` are boundary walks, not a precomputed list of Reidemeister-move regions.
+`unknotter` intentionally avoids ML dependencies (`torch`, `torch_geometric`, `dgl`). A downstream adapter can lift `CombinatorialLinkDiagram` into a model-specific graph representation without changing the framework-neutral core. Crossingless circles are recorded in `graph.crossingless_components`, not as graph vertices or edges. `face_cycles` are boundary walks, not a precomputed list of Reidemeister-move regions.
 
 ---
 
@@ -187,10 +189,10 @@ assert graph.to_diagram().identical(hopf)
 
 | Module / Category | Key Functions & Classes |
 | :--- | :--- |
-| **Core Diagram** | `LinkDiagram`, `is_valid()`, `pd_code`, `incoming_over`, `components`, `n_components` |
+| **Core Diagram** | `LinkDiagram`, `is_valid()`, `pd_code`, `incoming_over`, `crossingless_components`, `components`, `n_components` |
 | **Graph Compilation** | `to_graph()`, `CombinatorialLinkDiagram`, `GraphCrossing`, `GraphEdge`, `to_pd_code()`, `to_diagram()` |
 | **Catalogs & Constructors** | `knot()`, `first_n_knots()`, `torus_link()`, `torus_knot()` |
-| **Reidemeister Moves** | `left_positive_twist()`, `right_positive_twist()`, `left_negative_twist()`, `right_negative_twist()`, `untwist()`, `poke()`, `unpoke()`, `slide()` |
+| **Reidemeister Moves** | `left_positive_twist()`, `right_positive_twist()`, `left_negative_twist()`, `right_negative_twist()`, `twist_crossingless()`, `untwist()`, `poke()`, `unpoke()`, `slide()` |
 | **Move Discovery** | `get_twistables()`, `get_untwistables()`, `get_pokables()`, `get_unpokables()`, `get_slidables()` |
 | **Diagram Algebra** | `reflect()`, `reverse()`, `disjoint_union()`, `join()`, `connected_sum()` |
 | **Invariants** | `get_writhe()`, `kauffman_bracket()`, `jones()` |

@@ -7,7 +7,6 @@ import time
 from unknotter.diagram import LinkDiagram, Edge, Crossing, PDNotation, ReidemeisterError
 from unknotter.graph import to_graph
 from unknotter.properties import get_edges
-from unknotter.catalog import UNKNOT
 
 
 class MoveKind(str, Enum):
@@ -54,6 +53,13 @@ _MOVE_ARITIES = {
     MoveKind.SLIDE: 3,
 }
 
+_TWIST_KINDS = (
+    MoveKind.LEFT_POSITIVE_TWIST,
+    MoveKind.LEFT_NEGATIVE_TWIST,
+    MoveKind.RIGHT_POSITIVE_TWIST,
+    MoveKind.RIGHT_NEGATIVE_TWIST,
+)
+
 
 @dataclass(frozen=True)
 class Move:
@@ -64,7 +70,10 @@ class Move:
     kind : MoveKind
         Operation to perform.
     edges : tuple of Edge
-        Ordered edge labels used as arguments to the move.
+        Ordered edge labels used as arguments to the move. Empty for a
+        crossingless-component twist.
+    component_index : int, optional
+        Zero-based crossingless component index for a twist with no edges.
 
     Raises
     ------
@@ -73,11 +82,12 @@ class Move:
         is not a positive integer.
     ValueError
         If the number of edges is wrong or a move requiring distinct edges
-        receives duplicates.
+        receives duplicates, or the component target is invalid.
     """
 
     kind: MoveKind
     edges: tuple[Edge, ...]
+    component_index: int | None = None
 
     def __post_init__(self) -> None:
         """Validate the move kind and its edge arguments.
@@ -93,6 +103,12 @@ class Move:
             raise TypeError("kind must be a MoveKind.")
         if not isinstance(self.edges, tuple):
             raise TypeError("edges must be a tuple.")
+        if self.component_index is not None:
+            if type(self.component_index) is not int or self.component_index < 0:
+                raise ValueError("component_index must be a nonnegative integer.")
+            if self.kind not in _TWIST_KINDS or self.edges:
+                raise ValueError("component_index requires a twist with no edges.")
+            return
         if len(self.edges) != _MOVE_ARITIES[self.kind]:
             raise ValueError(
                 f"{self.kind.value} requires {_MOVE_ARITIES[self.kind]} edge(s)."
@@ -111,7 +127,8 @@ class Move:
         str
             The move kind and ordered edge tuple.
         """
-        return f"Move({self.kind}, {self.edges!r})"
+        component = "" if self.component_index is None else f", component_index={self.component_index}"
+        return f"Move({self.kind}, {self.edges!r}{component})"
 
     def __repr__(self) -> str:
         """Return the string representation of the move.
@@ -172,7 +189,11 @@ def _projection_component_ids(self: LinkDiagram) -> dict[Edge, int]:
     }
 
 def _is_infinity_unknot(self: LinkDiagram) -> bool:
-    return self == UNKNOT or self == ~UNKNOT
+    if self.n_crossings != 1:
+        return False
+    crossing_diagram = LinkDiagram(self.crossings, incoming_over=self.incoming_over)
+    infinity = LinkDiagram([(1, 1, 2, 2)])
+    return crossing_diagram == infinity or crossing_diagram == ~infinity
 
 
 def get_twistables(self: LinkDiagram) -> list[Edge]:
@@ -201,12 +222,8 @@ def get_untwistables(self: LinkDiagram) -> list[Edge]:
     Returns
     -------
     list of Edge
-        Edge labels that can be untwisted. One-crossing infinity-unknot
-        encodings return an empty list.
+        Edge labels that can be untwisted.
     """
-    if _is_infinity_unknot(self):
-        return []
-
     untwistables = []
     for crossing in self.crossings:
         if len(set(crossing)) == 3:
@@ -330,7 +347,7 @@ def _has_oriented_edge_cycles(self: LinkDiagram) -> bool:
 def _preserve_component_count(
     crossings: PDNotation, component_count: int, incoming_over: list[int]
 ) -> LinkDiagram:
-    """Restore missing components with single-crossing unknot diagrams."""
+    """Restore missing components as crossingless circles."""
     current_count = 0
     if crossings:
         candidate = LinkDiagram(crossings, incoming_over=incoming_over)
@@ -339,14 +356,10 @@ def _preserve_component_count(
         current_count = candidate.n_components
     if current_count > component_count:
         raise ReidemeisterError("move changed the number of link components.")
-    while current_count < component_count:
-        first_edge = 2 * len(crossings) + 1
-        crossings.append(
-            (first_edge, first_edge + 1, first_edge + 1, first_edge)
-        )
-        incoming_over.append(1)
-        current_count += 1
-    return LinkDiagram(crossings, incoming_over=incoming_over)
+    return LinkDiagram(
+        crossings, incoming_over=incoming_over,
+        crossingless_components=component_count - current_count,
+    )
 
 
 def _relabel_after_contractions(
@@ -450,13 +463,53 @@ def _twist(self: LinkDiagram, edge: Edge, crossing: Crossing) -> LinkDiagram:
         crossings = _prepare_twist(self, edge, retained_occurrence)
         try:
             candidate = LinkDiagram._from_partial_orientations(
-                crossings + [crossing], (*self.incoming_over, None)
+                crossings + [crossing], (*self.incoming_over, None),
+                crossingless_components=self.crossingless_components,
             )
         except ValueError:
             continue
         if _has_oriented_edge_cycles(candidate):
             return candidate
     raise ReidemeisterError("could not orient the resulting twist.")
+
+
+def twist_crossingless(
+    self: LinkDiagram, component_index: int, kind: MoveKind
+) -> LinkDiagram:
+    """Insert a twist on a crossingless component.
+
+    ``component_index`` uses the zero-based order of ``components_edges``.
+    ``kind`` must be one of the four twist kinds. The other crossingless
+    components and all existing crossings are preserved.
+
+    Raises
+    ------
+    ValueError
+        If the diagram, target component, or twist kind is invalid.
+    """
+    if not self.is_valid():
+        raise ValueError("cannot twist an invalid diagram.")
+    if type(component_index) is not int or not 0 <= component_index < self.n_components:
+        raise ValueError("component_index must identify a component of the diagram.")
+    if self.components_edges[component_index]:
+        raise ValueError("component_index must identify a crossingless component.")
+    if not isinstance(kind, MoveKind) or kind not in _TWIST_KINDS:
+        raise ValueError("kind must be a twist MoveKind.")
+
+    first = 2 * self.n_crossings + 1
+    second = first + 1
+    crossing, incoming = {
+        MoveKind.LEFT_POSITIVE_TWIST: ((first, first, second, second), 3),
+        MoveKind.LEFT_NEGATIVE_TWIST: ((first, second, second, first), 1),
+        MoveKind.RIGHT_POSITIVE_TWIST: ((second, second, first, first), 3),
+        MoveKind.RIGHT_NEGATIVE_TWIST: ((second, first, first, second), 1),
+    }[kind]
+    return LinkDiagram(
+        (*self.crossings, crossing),
+        incoming_over=(*self.incoming_over, incoming),
+        crossingless_components=self.crossingless_components - 1,
+    )
+
 
 def left_positive_twist(self: LinkDiagram, edge: Edge) -> LinkDiagram:
     """Apply a positive left-handed Reidemeister I twist.
@@ -480,9 +533,9 @@ def left_positive_twist(self: LinkDiagram, edge: Edge) -> LinkDiagram:
     """
     if _is_infinity_unknot(self):
         if edge == 1:
-            return LinkDiagram([(1, 2, 2, 3), (3, 1, 4, 4)])
+            return LinkDiagram([(1, 2, 2, 3), (3, 1, 4, 4)], crossingless_components=self.crossingless_components)
         if edge == 2:
-            return LinkDiagram([(1, 4, 2, 1), (3, 2, 4, 3)])
+            return LinkDiagram([(1, 4, 2, 1), (3, 2, 4, 3)], crossingless_components=self.crossingless_components)
     if edge == 1 or edge == 2*len(self.crossings):
         return left_positive_twist(self.shift(1), self._next(edge))
     return _twist(self, edge, (edge, edge + 2, edge + 1, edge + 1))
@@ -509,9 +562,9 @@ def left_negative_twist(self: LinkDiagram, edge: Edge) -> LinkDiagram:
     """
     if _is_infinity_unknot(self):
         if edge == 1:
-            return LinkDiagram([(1, 2, 2, 3), (4, 3, 1, 4)])
+            return LinkDiagram([(1, 2, 2, 3), (4, 3, 1, 4)], crossingless_components=self.crossingless_components)
         if edge == 2:
-            return LinkDiagram([(1, 4, 2, 1), (2, 4, 3, 3)])
+            return LinkDiagram([(1, 4, 2, 1), (2, 4, 3, 3)], crossingless_components=self.crossingless_components)
     if edge == 1 or edge == 2*len(self.crossings):
         return left_negative_twist(self.shift(1), self._next(edge))
     return _twist(self, edge, (edge + 1, edge, edge + 2, edge + 1))
@@ -538,9 +591,9 @@ def right_positive_twist(self: LinkDiagram, edge: Edge) -> LinkDiagram:
     """
     if _is_infinity_unknot(self):
         if edge == 1:
-            return LinkDiagram([(1, 2, 2, 3), (3, 4, 4, 1)])
+            return LinkDiagram([(1, 2, 2, 3), (3, 4, 4, 1)], crossingless_components=self.crossingless_components)
         if edge == 2:
-            return LinkDiagram([(1, 4, 2, 1), (3, 3, 4, 2)])
+            return LinkDiagram([(1, 4, 2, 1), (3, 3, 4, 2)], crossingless_components=self.crossingless_components)
     if edge == 1 or edge == 2*len(self.crossings):
         return right_positive_twist(self.shift(1), self._next(edge))
     return _twist(self, edge, (edge + 1, edge + 1, edge + 2, edge))
@@ -567,9 +620,9 @@ def right_negative_twist(self: LinkDiagram, edge: Edge) -> LinkDiagram:
     """
     if _is_infinity_unknot(self):
         if edge == 1:
-            return LinkDiagram([(1, 2, 2, 3), (4, 4, 1, 3)])
+            return LinkDiagram([(1, 2, 2, 3), (4, 4, 1, 3)], crossingless_components=self.crossingless_components)
         if edge == 2:
-            return LinkDiagram([(1, 4, 2, 1), (2, 3, 3, 4)])
+            return LinkDiagram([(1, 4, 2, 1), (2, 3, 3, 4)], crossingless_components=self.crossingless_components)
     if edge == 1 or edge == 2*len(self.crossings):
         return right_negative_twist(self.shift(1), self._next(edge))
     return _twist(self, edge, (edge, edge + 1, edge + 1, edge + 2))
@@ -604,16 +657,17 @@ def untwist(self: LinkDiagram, edge: Edge) -> LinkDiagram:
     other_edges = [crossing_edge for crossing_edge in crossing if crossing_edge != edge]
     if len(other_edges) != 2:
         raise ReidemeisterError("given crossing is not a valid twist.")
-    if other_edges[0] == other_edges[1]:
-        return self
     merged_edges: dict[Edge, Edge] = {}
     removed_edges: set[Edge] = {edge}
-    if not any(
-        other_edges[0] in component and other_edges[1] in component
-        for component in self.components_edges
-    ):
-        raise ReidemeisterError("twist edges belong to different components.")
-    merged_edges[max(other_edges)] = min(other_edges)
+    if other_edges[0] == other_edges[1]:
+        removed_edges.add(other_edges[0])
+    else:
+        if not any(
+            other_edges[0] in component and other_edges[1] in component
+            for component in self.components_edges
+        ):
+            raise ReidemeisterError("twist edges belong to different components.")
+        merged_edges[max(other_edges)] = min(other_edges)
 
     crossings = [
         row for index, row in enumerate(self.crossings)
@@ -822,7 +876,8 @@ def poke(self: LinkDiagram, under_edge: Edge, over_edge: Edge) -> LinkDiagram:
                 )
                 try:
                     candidate = LinkDiagram._from_partial_orientations(
-                        crossings, (*self.incoming_over, None, None)
+                        crossings, (*self.incoming_over, None, None),
+                        crossingless_components=self.crossingless_components,
                     )
                 except ValueError:
                     continue
@@ -983,7 +1038,10 @@ def slide(self: LinkDiagram, edge1: Edge, edge2: Edge, edge3: Edge) -> LinkDiagr
     
     crossings = [tuple(crossing) for crossing in crossings]
 
-    return LinkDiagram(crossings, incoming_over=self.incoming_over)
+    return LinkDiagram(
+        crossings, incoming_over=self.incoming_over,
+        crossingless_components=self.crossingless_components,
+    )
 
 
 def get_moves(self: LinkDiagram) -> list[Move]:
@@ -1010,13 +1068,14 @@ def get_moves(self: LinkDiagram) -> list[Move]:
     moves = [
         Move(kind, (edge,))
         for edge in get_twistables(self)
-        for kind in (
-            MoveKind.LEFT_POSITIVE_TWIST,
-            MoveKind.LEFT_NEGATIVE_TWIST,
-            MoveKind.RIGHT_POSITIVE_TWIST,
-            MoveKind.RIGHT_NEGATIVE_TWIST,
-        )
+        for kind in _TWIST_KINDS
     ]
+    moves.extend(
+        Move(kind, (), component_index=index)
+        for index, edges in enumerate(self.components_edges)
+        if not edges
+        for kind in _TWIST_KINDS
+    )
     moves.extend(Move(MoveKind.UNTWIST, (edge,)) for edge in get_untwistables(self))
     moves.extend(Move(MoveKind.POKE, edges) for edges in get_pokables(self))
     moves.extend(Move(MoveKind.UNPOKE, edges) for edges in get_unpokables(self))
@@ -1055,6 +1114,8 @@ def apply_move(self: LinkDiagram, move: Move) -> LinkDiagram:
         raise ValueError("cannot apply a move to an invalid diagram.")
     if any(edge > 2 * len(self.crossings) for edge in move.edges):
         raise ValueError("move edges must belong to the diagram.")
+    if move.component_index is not None:
+        return twist_crossingless(self, move.component_index, move.kind)
 
     match move.kind:
         case MoveKind.LEFT_POSITIVE_TWIST:
@@ -1107,8 +1168,9 @@ def apply_random_move(
     ``exp(-2 * beta)``, ``exp(2 * beta)``, and ``1`` for twists, untwists,
     pokes, unpokes, and slides, respectively. Empty categories receive zero
     weight. A candidate is selected uniformly within the chosen category;
-    twists additionally select uniformly among the four twist kinds. Thus
-    individual moves are not generally equiprobable.
+    twists select uniformly among edges and crossingless components, then
+    uniformly among the four twist kinds. Thus individual moves are not
+    generally equiprobable.
 
     Parameters
     ----------
@@ -1134,7 +1196,12 @@ def apply_random_move(
         1
     ]
 
-    twistables = get_twistables(self)
+    twistables = [(False, edge) for edge in get_twistables(self)]
+    twistables.extend(
+        (True, index)
+        for index, edges in enumerate(self.components_edges)
+        if not edges
+    )
     untwistables = get_untwistables(self)
     pokables = get_pokables(self)
     unpokables = get_unpokables(self)
@@ -1142,14 +1209,18 @@ def apply_random_move(
 
     options = [twistables, untwistables, pokables, unpokables, slidables]
 
+    if not any(options):
+        raise ValueError("cannot apply a random move when no moves are available.")
     weights = [0 if len(l) == 0 else w for w, l in zip(numerical_weights, options)]
 
     move_decision = choose([1, 2, 3, 4, 5], weights=weights)[0]
 
     match move_decision:
         case 1:
-            edge = choose(twistables)[0]
+            is_component, edge = choose(twistables)[0]
             twist_decision = choose([1, 2, 3, 4])[0]
+            if is_component:
+                return twist_crossingless(self, edge, _TWIST_KINDS[twist_decision - 1])
             match twist_decision:
                 case 1:
                     return left_positive_twist(self, edge)

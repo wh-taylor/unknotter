@@ -1,6 +1,5 @@
 from itertools import product
 from unknotter.diagram import LinkDiagram, Edge
-from unknotter.catalog import UNKNOT
 from unknotter.graph import _crossing_records, _strand_successors
 from unknotter.polynomial import Polynomial
 
@@ -48,6 +47,9 @@ def _component_encounters(self: LinkDiagram) -> list[list[tuple[int, bool]]]:
 
     component_encounters: list[list[tuple[int, bool]]] = []
     for component in components:
+        if not component:
+            component_encounters.append([])
+            continue
         start = self._get_forth_index(component[0])
         port = start
         visited_ports: set[tuple[int, int]] = set()
@@ -77,7 +79,8 @@ def gauss_code(self: LinkDiagram) -> list[list[int]]:
 
     Components follow ``LinkDiagram.components`` order. Each traversal starts
     at the incoming occurrence of the component's smallest edge label and
-    follows crossing strands and matching edge labels. Crossing IDs are
+    follows crossing strands and matching edge labels. Crossingless components
+    have empty sequences. Crossing IDs are
     one-based PD row indices; positive IDs denote overcrossings and negative
     IDs denote undercrossings.
 
@@ -162,7 +165,10 @@ def dt_notation(self: LinkDiagram) -> list[int]:
     ]
 
 def kauffman_bracket(self: LinkDiagram) -> Polynomial:
-    """Compute the Kauffman bracket polynomial of a diagram.
+    """Compute the Kauffman bracket polynomial of a nonempty diagram.
+
+    The crossingless unknot has bracket 1. Each additional disjoint circle
+    multiplies the bracket by ``-A**2 - A**-2``.
 
     Parameters
     ----------
@@ -177,12 +183,14 @@ def kauffman_bracket(self: LinkDiagram) -> Polynomial:
     Raises
     ------
     ValueError
-        If ``self`` is not a valid diagram.
+        If ``self`` is invalid or is the empty link.
     """
-    if self.n_crossings == 0: raise ValueError('cannot compute Kauffman bracket polynomial of the empty link')
     _require_valid_diagram(self)
-    if self == UNKNOT: return Polynomial({-3: -1})
-    if self == ~UNKNOT: return Polynomial({3: -1})
+    disjoint_unknot_poly = Polynomial({2: -1, -2: -1})
+    if self.n_crossings == 0:
+        if self.crossingless_components == 0:
+            raise ValueError('cannot compute Kauffman bracket polynomial of the empty link')
+        return disjoint_unknot_poly ** (self.crossingless_components - 1)
 
     factored_poly = [(((a, d), (b, c)), ((a, b), (c, d))) for a, b, c, d in self.crossings]
 
@@ -223,9 +231,10 @@ def kauffman_bracket(self: LinkDiagram) -> Polynomial:
 
     newlist = [(power, len(term)-1) for power, term in distributed_poly]
 
-    disjoint_unknot_poly = Polynomial({2: -1, -2: -1})
-
-    return sum((Polynomial({power1: 1}) * disjoint_unknot_poly**power2 for power1, power2 in newlist), Polynomial.zero())
+    return disjoint_unknot_poly ** self.crossingless_components * sum(
+        (Polynomial({power1: 1}) * disjoint_unknot_poly**power2 for power1, power2 in newlist),
+        Polynomial.zero(),
+    )
 
 def get_writhe(self: LinkDiagram) -> int:
     """Compute the writhe of an oriented diagram.
